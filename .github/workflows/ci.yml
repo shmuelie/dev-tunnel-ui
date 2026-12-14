@@ -24,12 +24,14 @@ jobs:
         shell: pwsh
         run: dotnet test tests\DevTunnelUi.Tests\DevTunnelUi.Tests.csproj -p:Platform=x64 -c Release
 
-      - name: Build WinUI 3 MSIX (x64)
+      - name: Build WinUI 3 Native AOT MSIX (x64)
         shell: pwsh
         run: .\packaging\Build-Msix.ps1 -Configuration Release -Platform x64
 
-      - name: Upload x64 MSIX artifact
+      - name: Upload x64 MSIX and symbols artifacts
         uses: actions/upload-artifact@v4
         with:
           name: DevTunnelUi-x64-msix
-          path: out/msix/DevTunnelUi_x64.msix
+          path: |
+            out/msix/DevTunnelUi_x64.msix
+            out/msix/DevTunnelUi_x64.appxsym

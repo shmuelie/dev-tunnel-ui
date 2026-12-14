@@ -4,7 +4,7 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace DevTunnelUi.App.Dialogs;
 
-public sealed class UpsertPortDialog : ContentDialog
+public sealed partial class UpsertPortDialog : ContentDialog
 {
     public UpsertPortDialog(XamlRoot xamlRoot, UpsertPortDialogViewModel viewModel)
     {

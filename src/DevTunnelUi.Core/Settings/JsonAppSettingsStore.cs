@@ -3,15 +3,15 @@ using System.Text.Json.Serialization;
 
 namespace DevTunnelUi.Core.Settings;
 
+[JsonSourceGenerationOptions(
+    WriteIndented = true,
+    PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+    UseStringEnumConverter = true)]
+[JsonSerializable(typeof(AppSettings))]
+internal sealed partial class AppSettingsJsonContext : JsonSerializerContext;
+
 public sealed class JsonAppSettingsStore : IAppSettingsStore
 {
-    private static readonly JsonSerializerOptions SerializerOptions = new()
-    {
-        WriteIndented = true,
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        Converters = { new JsonStringEnumConverter() },
-    };
-
     private readonly SemaphoreSlim gate = new(1, 1);
 
     public JsonAppSettingsStore(string? filePath = null)
@@ -41,7 +41,7 @@ public sealed class JsonAppSettingsStore : IAppSettingsStore
 
             await using FileStream stream = File.OpenRead(FilePath);
             AppSettings? loaded = await JsonSerializer
-                .DeserializeAsync<AppSettings>(stream, SerializerOptions, cancellationToken)
+                .DeserializeAsync(stream, AppSettingsJsonContext.Default.AppSettings, cancellationToken)
                 .ConfigureAwait(false);
             Current = loaded ?? new AppSettings();
             return Current;
@@ -74,7 +74,7 @@ public sealed class JsonAppSettingsStore : IAppSettingsStore
             await using (FileStream stream = File.Create(tempPath))
             {
                 await JsonSerializer
-                    .SerializeAsync(stream, settings, SerializerOptions, cancellationToken)
+                    .SerializeAsync(stream, settings, AppSettingsJsonContext.Default.AppSettings, cancellationToken)
                     .ConfigureAwait(false);
             }
 

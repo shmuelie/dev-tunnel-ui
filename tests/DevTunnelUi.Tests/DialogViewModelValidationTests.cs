@@ -89,11 +89,22 @@ public sealed class DialogViewModelValidationTests
         Assert.Equal([3000, 5000], qh.BuildResult().Ports);
 
         ConnectTunnelDialogViewModel conn = new();
+        List<string?> changedProps = [];
+        conn.ErrorsChanged += (_, e) => changedProps.Add(e.PropertyName);
+
         Assert.False(conn.ValidateAndReport());
+        Assert.True(conn.HasErrors);
 
         conn.TunnelId = "my-tunnel";
         conn.ClusterId = "usw2";
+        Assert.False(conn.HasErrors);
+        Assert.Contains(nameof(ConnectTunnelDialogViewModel.TunnelId), changedProps);
         Assert.True(conn.ValidateAndReport());
         Assert.Equal("my-tunnel", conn.BuildResult().TunnelId);
+
+        changedProps.Clear();
+        conn.TunnelId = string.Empty;
+        Assert.True(conn.HasErrors);
+        Assert.Contains(nameof(ConnectTunnelDialogViewModel.TunnelId), changedProps);
     }
 }

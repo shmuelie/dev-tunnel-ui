@@ -1,11 +1,10 @@
-using System.ComponentModel.DataAnnotations;
 using CommunityToolkit.Mvvm.ComponentModel;
 using DevTunnelUi.Core.Models;
 using Microsoft.DevTunnels.Contracts;
 
 namespace DevTunnelUi.ViewModels.Dialogs;
 
-public sealed partial class AddAccessRuleDialogViewModel : ObservableValidator
+public sealed partial class AddAccessRuleDialogViewModel : ValidatableDialogViewModel
 {
     public AddAccessRuleDialogViewModel()
     {
@@ -39,8 +38,6 @@ public sealed partial class AddAccessRuleDialogViewModel : ObservableValidator
     public bool ShowSubjectFields => SelectedEntryType != TunnelAccessControlEntryType.Anonymous;
 
     [ObservableProperty]
-    [NotifyDataErrorInfo]
-    [CustomValidation(typeof(AddAccessRuleDialogViewModel), nameof(ValidateSubjects))]
     public partial string SubjectsText { get; set; }
 
     [ObservableProperty]
@@ -61,29 +58,20 @@ public sealed partial class AddAccessRuleDialogViewModel : ObservableValidator
     [ObservableProperty]
     public partial bool IsDeny { get; set; }
 
-    [ObservableProperty]
-    public partial string ValidationMessage { get; set; }
+    partial void OnSelectedEntryTypeIndexChanged(int value) => ValidateSubjects();
 
-    public static ValidationResult? ValidateSubjects(string? value, ValidationContext context)
+    partial void OnSubjectsTextChanged(string value) => ValidateSubjects();
+
+    protected override void ValidateAllProperties() => ValidateSubjects();
+
+    private void ValidateSubjects()
     {
-        AddAccessRuleDialogViewModel vm = (AddAccessRuleDialogViewModel)context.ObjectInstance;
-        if (vm.SelectedEntryType == TunnelAccessControlEntryType.Anonymous)
-        {
-            return ValidationResult.Success;
-        }
+        string? error = SelectedEntryType == TunnelAccessControlEntryType.Anonymous
+            || !string.IsNullOrWhiteSpace(SubjectsText)
+            ? null
+            : $"Enter at least one subject for {SelectedEntryType} rules.";
 
-        return !string.IsNullOrWhiteSpace(value)
-            ? ValidationResult.Success
-            : new ValidationResult($"Enter at least one subject for {vm.SelectedEntryType} rules.");
-    }
-
-    public bool ValidateAndReport()
-    {
-        ValidateAllProperties();
-        ValidationMessage = HasErrors
-            ? string.Join(" ", GetErrors().Select(e => e.ErrorMessage))
-            : string.Empty;
-        return !HasErrors;
+        SetPropertyError(nameof(SubjectsText), error);
     }
 
     public AccessRuleInput BuildInput()

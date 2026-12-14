@@ -3,6 +3,7 @@
   <PropertyGroup>
     <RootNamespace>DevTunnelUi.Core</RootNamespace>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
 
   <ItemGroup>

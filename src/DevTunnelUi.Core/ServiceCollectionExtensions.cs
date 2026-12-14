@@ -12,6 +12,7 @@ public static class ServiceCollectionExtensions
 {
     public static IServiceCollection AddDevTunnelCore(this IServiceCollection services)
     {
+        DevTunnelsJsonAotInitializer.EnsureInitialized();
         services.AddSingleton<TraceSourceRingBuffer>();
         services.AddSingleton<TokenCachePathResolver>();
         services.AddSingleton<IAppSettingsStore, JsonAppSettingsStore>();

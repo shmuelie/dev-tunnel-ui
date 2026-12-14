@@ -11,15 +11,31 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == '' and ('$(Platform)' == 'arm64' or '$(Platform)' == 'ARM64')">win-arm64</RuntimeIdentifier>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == '' and ('$(Platform)' == 'x64' or '$(Platform)' == 'X64')">win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
-    <PublishAot>false</PublishAot>
-    <PublishTrimmed>false</PublishTrimmed>
+    <PublishAot Condition="'$(Configuration)' == 'Release'">true</PublishAot>
+    <PublishTrimmed Condition="'$(Configuration)' == 'Release'">true</PublishTrimmed>
+    <!-- Microsoft.DevTunnels.Management deserializes internal error DTOs via reflection. -->
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
     <DefaultLanguage>en-US</DefaultLanguage>
     <AppxPackageSigningEnabled>false</AppxPackageSigningEnabled>
+    <GenerateTemporaryStoreCertificate>false</GenerateTemporaryStoreCertificate>
+    <GenerateAppInstallerFile>false</GenerateAppInstallerFile>
+    <GenerateTestArtifacts>false</GenerateTestArtifacts>
+    <AppxAutoIncrementPackageRevision>false</AppxAutoIncrementPackageRevision>
     <AppxBundle>Never</AppxBundle>
+    <IncludePublishItemsOutputGroup Condition="'$(PublishAppxPackage)' == 'true'">true</IncludePublishItemsOutputGroup>
+    <DefaultItemExcludes>$(DefaultItemExcludes);AppPackages\**;BundleArtifacts\**</DefaultItemExcludes>
   </PropertyGroup>
+
+  <ItemGroup Condition="'$(PublishAot)' == 'true'">
+    <!-- Keep DevTunnels contract and management DTOs intact for SDK internal JSON serialization. -->
+    <TrimmerRootAssembly Include="Microsoft.DevTunnels.Contracts" />
+    <TrimmerRootAssembly Include="Microsoft.DevTunnels.Management" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.WindowsAppSDK" />

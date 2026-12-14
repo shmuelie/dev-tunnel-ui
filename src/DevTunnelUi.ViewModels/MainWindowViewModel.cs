@@ -9,7 +9,7 @@ using DevTunnelUi.ViewModels.Messages;
 namespace DevTunnelUi.ViewModels;
 
 public sealed partial class MainWindowViewModel
-    : ObservableRecipient,
+    : ObservableObject,
       IRecipient<BannerMessage>,
       IRecipient<NavigateMessage>,
       IDisposable
@@ -17,17 +17,18 @@ public sealed partial class MainWindowViewModel
     private readonly IDevTunnelAuthService authService;
     private readonly ITunnelSessionManager sessionManager;
     private readonly IUiDispatcher dispatcher;
+    private readonly IMessenger messenger;
 
     public MainWindowViewModel(
         IDevTunnelAuthService authService,
         ITunnelSessionManager sessionManager,
         IUiDispatcher dispatcher,
         IMessenger messenger)
-        : base(messenger)
     {
         this.authService = authService;
         this.sessionManager = sessionManager;
         this.dispatcher = dispatcher;
+        this.messenger = messenger;
 
         AccountStatusText = "Checking sign-in...";
         SessionBadgeText = "Idle — ready in tray";
@@ -39,7 +40,8 @@ public sealed partial class MainWindowViewModel
         authService.AccountChanged += OnAccountChanged;
         sessionManager.SessionsChanged += OnSessionsChanged;
 
-        IsActive = true;
+        messenger.Register<BannerMessage>(this);
+        messenger.Register<NavigateMessage>(this);
         UpdateHeaderStatus();
     }
 
@@ -125,7 +127,7 @@ public sealed partial class MainWindowViewModel
 
     public void Dispose()
     {
-        IsActive = false;
+        messenger.UnregisterAll(this);
         authService.AccountChanged -= OnAccountChanged;
         sessionManager.SessionsChanged -= OnSessionsChanged;
     }
