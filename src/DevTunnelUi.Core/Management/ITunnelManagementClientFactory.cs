@@ -18,6 +18,7 @@ public sealed class TunnelManagementClientFactory : ITunnelManagementClientFacto
 
     public TunnelManagementClientFactory(IDevTunnelAuthService authService)
     {
+        DevTunnelsJsonAotInitializer.EnsureInitialized();
         this.authService = authService;
         string version = Assembly.GetEntryAssembly()?.GetName().Version?.ToString(3) ?? "0.1.0";
         userAgent = new ProductInfoHeaderValue("DevTunnelUi", version);

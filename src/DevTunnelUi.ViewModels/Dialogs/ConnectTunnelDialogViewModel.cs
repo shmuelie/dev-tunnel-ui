@@ -1,22 +1,18 @@
-using System.ComponentModel.DataAnnotations;
 using CommunityToolkit.Mvvm.ComponentModel;
 using DevTunnelUi.ViewModels.Abstractions;
 
 namespace DevTunnelUi.ViewModels.Dialogs;
 
-public sealed partial class ConnectTunnelDialogViewModel : ObservableValidator
+public sealed partial class ConnectTunnelDialogViewModel : ValidatableDialogViewModel
 {
     public ConnectTunnelDialogViewModel(string? defaultTunnelId = null, string? defaultClusterId = null)
     {
         TunnelId = defaultTunnelId ?? string.Empty;
         ClusterId = defaultClusterId ?? string.Empty;
         AccessToken = string.Empty;
-        ValidationMessage = string.Empty;
     }
 
     [ObservableProperty]
-    [NotifyDataErrorInfo]
-    [Required(ErrorMessage = "Tunnel ID or name is required.")]
     public partial string TunnelId { get; set; }
 
     [ObservableProperty]
@@ -25,16 +21,16 @@ public sealed partial class ConnectTunnelDialogViewModel : ObservableValidator
     [ObservableProperty]
     public partial string AccessToken { get; set; }
 
-    [ObservableProperty]
-    public partial string ValidationMessage { get; set; }
+    partial void OnTunnelIdChanged(string value) => ValidateTunnelId();
 
-    public bool ValidateAndReport()
+    protected override void ValidateAllProperties() => ValidateTunnelId();
+
+    private void ValidateTunnelId()
     {
-        ValidateAllProperties();
-        ValidationMessage = HasErrors
-            ? string.Join(" ", GetErrors().Select(e => e.ErrorMessage))
-            : string.Empty;
-        return !HasErrors;
+        string? error = string.IsNullOrWhiteSpace(TunnelId)
+            ? "Tunnel ID or name is required."
+            : null;
+        SetPropertyError(nameof(TunnelId), error);
     }
 
     public ConnectTunnelResult BuildResult() => new(

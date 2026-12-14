@@ -12,14 +12,44 @@ internal sealed record CachedGitHubToken(
     string Username,
     DateTimeOffset ObtainedAt);
 
+internal sealed class GitHubDeviceCodeResponse
+{
+    [JsonPropertyName("device_code")]
+    public string? DeviceCode { get; set; }
+
+    [JsonPropertyName("user_code")]
+    public string? UserCode { get; set; }
+
+    [JsonPropertyName("verification_uri")]
+    public string? VerificationUri { get; set; }
+
+    [JsonPropertyName("expires_in")]
+    public int ExpiresIn { get; set; }
+
+    [JsonPropertyName("interval")]
+    public int Interval { get; set; }
+}
+
+internal sealed class GitHubTokenPollResponse
+{
+    [JsonPropertyName("access_token")]
+    public string? AccessToken { get; set; }
+
+    [JsonPropertyName("error")]
+    public string? Error { get; set; }
+
+    [JsonPropertyName("error_description")]
+    public string? ErrorDescription { get; set; }
+}
+
+[JsonSourceGenerationOptions(PropertyNameCaseInsensitive = true)]
+[JsonSerializable(typeof(GitHubDeviceCodeResponse))]
+[JsonSerializable(typeof(GitHubTokenPollResponse))]
+[JsonSerializable(typeof(CachedGitHubToken))]
+internal sealed partial class GitHubAuthJsonContext : JsonSerializerContext;
+
 internal sealed class GitHubDeviceFlowClient
 {
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
-        PropertyNameCaseInsensitive = true,
-    };
-
     private readonly HttpClient httpClient;
 
     public GitHubDeviceFlowClient(HttpClient? httpClient = null)
@@ -49,7 +79,7 @@ internal sealed class GitHubDeviceFlowClient
         startResponse.EnsureSuccessStatusCode();
 
         string startBody = await startResponse.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-        DeviceCodeResponse? codeInfo = JsonSerializer.Deserialize<DeviceCodeResponse>(startBody, JsonOptions);
+        GitHubDeviceCodeResponse? codeInfo = JsonSerializer.Deserialize(startBody, GitHubAuthJsonContext.Default.GitHubDeviceCodeResponse);
         if (codeInfo is null || string.IsNullOrWhiteSpace(codeInfo.DeviceCode) || string.IsNullOrWhiteSpace(codeInfo.UserCode))
         {
             throw new InvalidOperationException("GitHub did not return a valid device code response.");
@@ -80,7 +110,7 @@ internal sealed class GitHubDeviceFlowClient
 
             using HttpResponseMessage pollResponse = await httpClient.SendAsync(pollRequest, cancellationToken).ConfigureAwait(false);
             string pollBody = await pollResponse.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-            TokenPollResponse? poll = JsonSerializer.Deserialize<TokenPollResponse>(pollBody, JsonOptions);
+            GitHubTokenPollResponse? poll = JsonSerializer.Deserialize(pollBody, GitHubAuthJsonContext.Default.GitHubTokenPollResponse);
 
             if (poll is null)
             {
@@ -146,7 +176,7 @@ internal sealed class GitHubDeviceFlowClient
         {
             byte[] encrypted = File.ReadAllBytes(filePath);
             byte[] plaintext = ProtectedData.Unprotect(encrypted, null, DataProtectionScope.CurrentUser);
-            return JsonSerializer.Deserialize<CachedGitHubToken>(plaintext);
+            return JsonSerializer.Deserialize(plaintext, GitHubAuthJsonContext.Default.CachedGitHubToken);
         }
         catch
         {
@@ -162,7 +192,7 @@ internal sealed class GitHubDeviceFlowClient
             Directory.CreateDirectory(dir);
         }
 
-        byte[] plaintext = JsonSerializer.SerializeToUtf8Bytes(token);
+        byte[] plaintext = JsonSerializer.SerializeToUtf8Bytes(token, GitHubAuthJsonContext.Default.CachedGitHubToken);
         byte[] encrypted = ProtectedData.Protect(plaintext, null, DataProtectionScope.CurrentUser);
         File.WriteAllBytes(filePath, encrypted);
     }
@@ -173,35 +203,5 @@ internal sealed class GitHubDeviceFlowClient
         {
             File.Delete(filePath);
         }
-    }
-
-    private sealed class DeviceCodeResponse
-    {
-        [JsonPropertyName("device_code")]
-        public string? DeviceCode { get; set; }
-
-        [JsonPropertyName("user_code")]
-        public string? UserCode { get; set; }
-
-        [JsonPropertyName("verification_uri")]
-        public string? VerificationUri { get; set; }
-
-        [JsonPropertyName("expires_in")]
-        public int ExpiresIn { get; set; }
-
-        [JsonPropertyName("interval")]
-        public int Interval { get; set; }
-    }
-
-    private sealed class TokenPollResponse
-    {
-        [JsonPropertyName("access_token")]
-        public string? AccessToken { get; set; }
-
-        [JsonPropertyName("error")]
-        public string? Error { get; set; }
-
-        [JsonPropertyName("error_description")]
-        public string? ErrorDescription { get; set; }
     }
 }

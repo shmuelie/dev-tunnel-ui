@@ -4,7 +4,7 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace DevTunnelUi.App.Dialogs;
 
-public sealed class AddAccessRuleDialog : ContentDialog
+public sealed partial class AddAccessRuleDialog : ContentDialog
 {
     public AddAccessRuleDialog(XamlRoot xamlRoot, AddAccessRuleDialogViewModel viewModel)
     {

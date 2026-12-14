@@ -22,7 +22,7 @@ A native **WinUI 3 + System Tray** desktop companion for **Microsoft Dev Tunnels
 
 - Windows 10 (19041+) or Windows 11
 - [.NET 10 SDK](https://dotnet.microsoft.com/)
-- Visual Studio 2026 (MSBuild 18) with the **Windows application development** / MSIX packaging workload and Windows 11 SDK (required for building/packaging the WinUI 3 MSIX app)
+- Visual Studio 2026 (MSBuild 18) with the **Windows application development** / MSIX packaging workload, **Desktop development with C++** (x64 + ARM64 MSVC build tools for Native AOT Release builds), and Windows 11 SDK
 
 ## Building, Testing & Packaging
 
@@ -30,11 +30,11 @@ A native **WinUI 3 + System Tray** desktop companion for **Microsoft Dev Tunnels
 # Run unit tests (Core + ViewModels + dialog validation)
 dotnet test tests\DevTunnelUi.Tests\DevTunnelUi.Tests.csproj -p:Platform=x64 -c Release
 
-# Build MSIX packages (x64, arm64, or both + .msixbundle)
+# Build Native AOT Release MSIX packages + .appxsym symbols (x64, arm64, or both + .msixbundle)
 .\packaging\Build-Msix.ps1 -Platform x64
 .\packaging\Build-Msix.ps1 -Platform both -Bundle
 
-# Register the Release x64 loose layout for local development
+# Register the Release x64 Native AOT layout for local development
 .\packaging\Build-Msix.ps1 -Platform x64 -Register
 ```
 

@@ -1,9 +1,13 @@
 using System.Diagnostics;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using DevTunnelUi.Core.Abstractions;
 using DevTunnelUi.Core.Auth;
 using DevTunnelUi.Core.Diagnostics;
+using DevTunnelUi.Core.Management;
 using DevTunnelUi.Core.Models;
 using DevTunnelUi.Core.Settings;
+using Microsoft.DevTunnels.Contracts;
 using Xunit;
 
 namespace DevTunnelUi.Tests;
@@ -89,6 +93,9 @@ public sealed class AuthAndSettingsTests
 
             await store.SaveAsync(updated);
 
+            string rawJson = await File.ReadAllTextAsync(tempFile);
+            Assert.Contains("\"environment\": \"Staging\"", rawJson);
+
             JsonAppSettingsStore reloadedStore = new(tempFile);
             AppSettings reloaded = await reloadedStore.LoadAsync();
             Assert.Equal(DevTunnelEnvironment.Staging, reloaded.Environment);
@@ -125,5 +132,53 @@ public sealed class AuthAndSettingsTests
         Assert.Equal(2, warningsAndUp.Count);
         Assert.Contains("w1", buffer.ExportText(TraceEventType.Warning));
         Assert.DoesNotContain("i1", buffer.ExportText(TraceEventType.Warning));
+    }
+
+    [Fact]
+    public void DevTunnelsJsonAotInitializer_ConfiguresSourceGeneratedContractSerialization()
+    {
+        DevTunnelsJsonAotInitializer.EnsureInitialized();
+
+        JsonSerializerOptions options = TunnelContracts.JsonOptions;
+        Assert.DoesNotContain(options.Converters, c => c.GetType() == typeof(JsonStringEnumConverter));
+        Assert.Contains(options.Converters, c => c is JsonStringEnumConverter<TunnelAccessControlEntryType>);
+        Assert.Contains(options.Converters, c => c is JsonStringEnumConverter<ClusterAvailability>);
+        Assert.Contains(options.TypeInfoResolverChain, r => r.GetType().Name == "DevTunnelsContractsJsonContext");
+
+        Tunnel tunnel = new()
+        {
+            TunnelId = "t123",
+            ClusterId = "usw2",
+            Name = "aot-test",
+            AccessControl = new TunnelAccessControl(
+            [
+                new TunnelAccessControlEntry
+                {
+                    Type = TunnelAccessControlEntryType.Anonymous,
+                    Scopes = [TunnelAccessScopes.Connect],
+                },
+            ]),
+            Endpoints =
+            [
+                new TunnelRelayTunnelEndpoint
+                {
+                    HostId = "host1",
+                    HostRelayUri = "wss://usw2.example/relay",
+                },
+            ],
+        };
+
+        string json = JsonSerializer.Serialize(tunnel, options);
+        Tunnel? roundTripped = JsonSerializer.Deserialize<Tunnel>(json, options);
+
+        Assert.NotNull(roundTripped);
+        Assert.Equal("t123", roundTripped.TunnelId);
+        Assert.Equal("aot-test", roundTripped.Name);
+        Assert.NotNull(roundTripped.AccessControl);
+        Assert.Single(roundTripped.AccessControl.Entries);
+        Assert.Equal(TunnelAccessControlEntryType.Anonymous, roundTripped.AccessControl.Entries[0].Type);
+        Assert.NotNull(roundTripped.Endpoints);
+        Assert.Single(roundTripped.Endpoints);
+        Assert.IsType<TunnelRelayTunnelEndpoint>(roundTripped.Endpoints[0]);
     }
 }

@@ -4,7 +4,7 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace DevTunnelUi.App.Dialogs;
 
-public sealed class QuickHostDialog : ContentDialog
+public sealed partial class QuickHostDialog : ContentDialog
 {
     public QuickHostDialog(XamlRoot xamlRoot, QuickHostDialogViewModel viewModel)
     {

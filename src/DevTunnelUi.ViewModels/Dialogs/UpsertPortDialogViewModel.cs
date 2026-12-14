@@ -1,11 +1,10 @@
-using System.ComponentModel.DataAnnotations;
 using CommunityToolkit.Mvvm.ComponentModel;
 using DevTunnelUi.Core.Models;
 using Microsoft.DevTunnels.Contracts;
 
 namespace DevTunnelUi.ViewModels.Dialogs;
 
-public sealed partial class UpsertPortDialogViewModel : ObservableValidator
+public sealed partial class UpsertPortDialogViewModel : ValidatableDialogViewModel
 {
     public UpsertPortDialogViewModel(TunnelPort? existing = null, string defaultProtocol = TunnelProtocol.Auto)
     {
@@ -41,8 +40,6 @@ public sealed partial class UpsertPortDialogViewModel : ObservableValidator
     public IReadOnlyList<string> ProtocolChoices { get; }
 
     [ObservableProperty]
-    [NotifyDataErrorInfo]
-    [Range(1, 65535, ErrorMessage = "Port number must be between 1 and 65535.")]
     public partial double PortNumber { get; set; }
 
     [ObservableProperty]
@@ -63,22 +60,16 @@ public sealed partial class UpsertPortDialogViewModel : ObservableValidator
     [ObservableProperty]
     public partial string OriginHeader { get; set; }
 
-    [ObservableProperty]
-    public partial string ValidationMessage { get; set; }
+    partial void OnPortNumberChanged(double value) => ValidatePortNumber();
 
-    public bool ValidateAndReport()
+    protected override void ValidateAllProperties() => ValidatePortNumber();
+
+    private void ValidatePortNumber()
     {
-        ValidateAllProperties();
-        if (double.IsNaN(PortNumber))
-        {
-            ValidationMessage = "Port number must be between 1 and 65535.";
-            return false;
-        }
-
-        ValidationMessage = HasErrors
-            ? string.Join(" ", GetErrors().Select(e => e.ErrorMessage))
-            : string.Empty;
-        return !HasErrors;
+        string? error = double.IsNaN(PortNumber) || PortNumber < 1 || PortNumber > 65535
+            ? "Port number must be between 1 and 65535."
+            : null;
+        SetPropertyError(nameof(PortNumber), error);
     }
 
     public UpsertPortRequest BuildRequest() => new()

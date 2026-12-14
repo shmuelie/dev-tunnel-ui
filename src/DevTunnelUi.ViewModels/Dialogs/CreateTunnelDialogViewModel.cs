@@ -1,4 +1,3 @@
-using System.ComponentModel.DataAnnotations;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DevTunnelUi.Core.Abstractions;
@@ -9,7 +8,7 @@ namespace DevTunnelUi.ViewModels.Dialogs;
 
 public sealed record ClusterChoice(string DisplayName, string ClusterId);
 
-public sealed partial class CreateTunnelDialogViewModel : ObservableValidator
+public sealed partial class CreateTunnelDialogViewModel : ValidatableDialogViewModel
 {
     private readonly IDevTunnelManagementService managementService;
 
@@ -78,8 +77,6 @@ public sealed partial class CreateTunnelDialogViewModel : ObservableValidator
     public partial double ExpirationHours { get; set; }
 
     [ObservableProperty]
-    [NotifyDataErrorInfo]
-    [CustomValidation(typeof(CreateTunnelDialogViewModel), nameof(ValidateOptionalPort))]
     public partial string InitialPortText { get; set; }
 
     [ObservableProperty]
@@ -91,30 +88,22 @@ public sealed partial class CreateTunnelDialogViewModel : ObservableValidator
     [ObservableProperty]
     public partial bool EnableInspection { get; set; }
 
-    [ObservableProperty]
-    public partial string ValidationMessage { get; set; }
-
     public bool CanCheckName => !string.IsNullOrWhiteSpace(TunnelName);
 
-    public static ValidationResult? ValidateOptionalPort(string? value, ValidationContext context)
+    partial void OnInitialPortTextChanged(string value) => ValidateInitialPort();
+
+    protected override void ValidateAllProperties() => ValidateInitialPort();
+
+    private void ValidateInitialPort()
     {
-        if (string.IsNullOrWhiteSpace(value))
+        string? error = null;
+        if (!string.IsNullOrWhiteSpace(InitialPortText)
+            && !(ushort.TryParse(InitialPortText.Trim(), out ushort port) && port >= 1))
         {
-            return ValidationResult.Success;
+            error = "Initial port must be a number between 1 and 65535.";
         }
 
-        return ushort.TryParse(value.Trim(), out ushort port) && port >= 1
-            ? ValidationResult.Success
-            : new ValidationResult("Initial port must be a number between 1 and 65535.");
-    }
-
-    public bool ValidateAndReport()
-    {
-        ValidateAllProperties();
-        ValidationMessage = HasErrors
-            ? string.Join(" ", GetErrors().Select(e => e.ErrorMessage))
-            : string.Empty;
-        return !HasErrors;
+        SetPropertyError(nameof(InitialPortText), error);
     }
 
     [RelayCommand(CanExecute = nameof(CanCheckName))]

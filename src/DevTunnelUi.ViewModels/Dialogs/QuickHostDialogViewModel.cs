@@ -1,11 +1,10 @@
-using System.ComponentModel.DataAnnotations;
 using CommunityToolkit.Mvvm.ComponentModel;
 using DevTunnelUi.ViewModels.Abstractions;
 using Microsoft.DevTunnels.Contracts;
 
 namespace DevTunnelUi.ViewModels.Dialogs;
 
-public sealed partial class QuickHostDialogViewModel : ObservableValidator
+public sealed partial class QuickHostDialogViewModel : ValidatableDialogViewModel
 {
     public QuickHostDialogViewModel(string defaultProtocol = TunnelProtocol.Auto)
     {
@@ -30,9 +29,6 @@ public sealed partial class QuickHostDialogViewModel : ObservableValidator
     public IReadOnlyList<string> ProtocolChoices { get; }
 
     [ObservableProperty]
-    [NotifyDataErrorInfo]
-    [Required(ErrorMessage = "Enter at least one local port number (1-65535).")]
-    [CustomValidation(typeof(QuickHostDialogViewModel), nameof(ValidatePorts))]
     public partial string PortsText { get; set; }
 
     [ObservableProperty]
@@ -44,16 +40,7 @@ public sealed partial class QuickHostDialogViewModel : ObservableValidator
     [ObservableProperty]
     public partial bool AllowAnonymous { get; set; }
 
-    [ObservableProperty]
-    public partial string ValidationMessage { get; set; }
-
-    public static ValidationResult? ValidatePorts(string? value, ValidationContext context)
-    {
-        ushort[] parsed = ParsePortList(value);
-        return parsed.Length > 0
-            ? ValidationResult.Success
-            : new ValidationResult("Enter at least one valid port number between 1 and 65535.");
-    }
+    partial void OnPortsTextChanged(string value) => ValidatePorts();
 
     public static ushort[] ParsePortList(string? text) =>
         (text ?? string.Empty)
@@ -63,13 +50,25 @@ public sealed partial class QuickHostDialogViewModel : ObservableValidator
             .Distinct()
             .ToArray();
 
-    public bool ValidateAndReport()
+    protected override void ValidateAllProperties() => ValidatePorts();
+
+    private void ValidatePorts()
     {
-        ValidateAllProperties();
-        ValidationMessage = HasErrors
-            ? string.Join(" ", GetErrors().Select(e => e.ErrorMessage))
-            : string.Empty;
-        return !HasErrors;
+        string? error;
+        if (string.IsNullOrWhiteSpace(PortsText))
+        {
+            error = "Enter at least one local port number (1-65535).";
+        }
+        else if (ParsePortList(PortsText).Length == 0)
+        {
+            error = "Enter at least one valid port number between 1 and 65535.";
+        }
+        else
+        {
+            error = null;
+        }
+
+        SetPropertyError(nameof(PortsText), error);
     }
 
     public QuickHostResult BuildResult() => new(

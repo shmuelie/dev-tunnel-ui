@@ -4,7 +4,7 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace DevTunnelUi.App.Dialogs;
 
-public sealed class CreateTunnelDialog : ContentDialog
+public sealed partial class CreateTunnelDialog : ContentDialog
 {
     public CreateTunnelDialog(XamlRoot xamlRoot, CreateTunnelDialogViewModel viewModel)
     {

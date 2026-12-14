@@ -25,7 +25,7 @@ public partial class App : Application
     {
         InitializeComponent();
 
-        HostApplicationBuilder builder = Host.CreateApplicationBuilder();
+        HostApplicationBuilder builder = Host.CreateEmptyApplicationBuilder(settings: null);
         builder.Logging.SetMinimumLevel(LogLevel.Information);
 
         builder.Services.AddDevTunnelCore();
@@ -99,6 +99,7 @@ public partial class App : Application
         Services.GetRequiredService<MainWindowViewModel>().Dispose();
         trayController?.Dispose();
         Services.GetRequiredService<ToastNotificationService>().Dispose();
+        host.Dispose();
 
         uiDispatcher?.TryEnqueue(() =>
         {
