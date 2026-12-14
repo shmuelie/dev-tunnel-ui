@@ -1,0 +1,236 @@
+<Page
+    x:Class="DevTunnelUi.App.Views.TunnelsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:conv="using:DevTunnelUi.App.Converters"
+    xmlns:vm="using:DevTunnelUi.ViewModels">
+
+    <Grid RowSpacing="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Command Bar -->
+        <Grid Grid.Row="0" ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBox
+                    Width="260"
+                    PlaceholderText="Filter by name, ID, cluster, label..."
+                    Text="{x:Bind ViewModel.SearchQuery, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                <CheckBox
+                    VerticalAlignment="Center"
+                    Content="Owned only"
+                    IsChecked="{x:Bind ViewModel.OwnedOnly, Mode=TwoWay}" />
+                <Button Command="{x:Bind ViewModel.RefreshCommand}" Content="Refresh" />
+                <ProgressRing
+                    Width="20"
+                    Height="20"
+                    VerticalAlignment="Center"
+                    IsActive="{x:Bind ViewModel.IsBusy, Mode=OneWay}" />
+            </StackPanel>
+
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                <Button Command="{x:Bind ViewModel.QuickHostCommand}" Content="Quick Host..." />
+                <Button Command="{x:Bind ViewModel.ConnectCommand}" Content="Connect..." />
+                <Button
+                    Command="{x:Bind ViewModel.CreateTunnelCommand}"
+                    Content="Create Tunnel"
+                    Style="{StaticResource AccentButtonStyle}" />
+            </StackPanel>
+        </Grid>
+
+        <!-- Split Master / Detail -->
+        <Grid Grid.Row="1" ColumnSpacing="16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="340" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Tunnel List -->
+            <Border Grid.Column="0" Style="{StaticResource CardBorderStyle}" Padding="8">
+                <Grid>
+                    <TextBlock
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Text="{x:Bind ViewModel.EmptyListText, Mode=OneWay}"
+                        TextAlignment="Center"
+                        TextWrapping="Wrap"
+                        Visibility="{x:Bind conv:XamlBind.Visible(ViewModel.IsEmptyList), Mode=OneWay}" />
+                    <ListView
+                        ItemsSource="{x:Bind ViewModel.FilteredTunnels}"
+                        SelectedItem="{x:Bind ViewModel.SelectedTunnel, Mode=TwoWay}"
+                        SelectionMode="Single">
+                        <ListView.ItemTemplate>
+                            <DataTemplate x:DataType="vm:TunnelItemViewModel">
+                                <StackPanel Padding="4,6" Spacing="2">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock
+                                            FontWeight="SemiBold"
+                                            Text="{x:Bind Title, Mode=OneWay}"
+                                            TextTrimming="CharacterEllipsis" />
+                                        <TextBlock
+                                            Grid.Column="1"
+                                            FontSize="11"
+                                            Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                                            Text="{x:Bind LiveBadge, Mode=OneWay}" />
+                                    </Grid>
+                                    <TextBlock
+                                        FontSize="12"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        Text="{x:Bind Subtitle, Mode=OneWay}"
+                                        TextTrimming="CharacterEllipsis" />
+                                    <TextBlock
+                                        FontSize="11"
+                                        Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                        Text="{x:Bind StatsLine, Mode=OneWay}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                </Grid>
+            </Border>
+
+            <!-- Tunnel Detail -->
+            <Border Grid.Column="1" Style="{StaticResource CardBorderStyle}">
+                <Grid>
+                    <TextBlock
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Text="Select a tunnel to inspect ports, access control, and hosting actions."
+                        Visibility="{x:Bind conv:XamlBind.Collapsed(ViewModel.HasSelection), Mode=OneWay}" />
+
+                    <ScrollViewer Visibility="{x:Bind conv:XamlBind.Visible(ViewModel.HasSelection), Mode=OneWay}">
+                        <StackPanel Spacing="16">
+                            <!-- Header + Actions -->
+                            <StackPanel Spacing="6">
+                                <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="{x:Bind ViewModel.DetailTitle, Mode=OneWay}" />
+                                <TextBlock Style="{StaticResource SubtleLabelStyle}" Text="{x:Bind ViewModel.DetailMeta, Mode=OneWay}" TextWrapping="Wrap" />
+                                <TextBlock Text="{x:Bind ViewModel.DetailDescription, Mode=OneWay}" TextWrapping="Wrap" />
+
+                                <StackPanel Margin="0,6,0,0" Orientation="Horizontal" Spacing="8">
+                                    <Button
+                                        Command="{x:Bind ViewModel.ToggleHostCommand}"
+                                        Content="{x:Bind ViewModel.HostButtonText, Mode=OneWay}"
+                                        Style="{StaticResource AccentButtonStyle}" />
+                                    <Button Command="{x:Bind ViewModel.ConnectSelectedCommand}" Content="Connect as Client" />
+                                    <Button Command="{x:Bind ViewModel.TogglePinCommand}" Content="{x:Bind ViewModel.PinButtonText, Mode=OneWay}" />
+                                    <Button Command="{x:Bind ViewModel.CopyCliCommand}" Content="Copy CLI Command" />
+                                    <Button Command="{x:Bind ViewModel.MintTokenCommand}" Content="Mint Token" />
+                                    <Button Command="{x:Bind ViewModel.DeleteTunnelCommand}" Content="Delete" />
+                                </StackPanel>
+                            </StackPanel>
+
+                            <!-- Ports Section -->
+                            <StackPanel Spacing="8">
+                                <Grid>
+                                    <TextBlock FontSize="15" FontWeight="SemiBold" Text="Forwarded Ports" />
+                                    <Button
+                                        HorizontalAlignment="Right"
+                                        Command="{x:Bind ViewModel.AddPortCommand}"
+                                        Content="Add Port" />
+                                </Grid>
+                                <TextBlock
+                                    Style="{StaticResource SubtleLabelStyle}"
+                                    Text="No ports configured on this tunnel."
+                                    Visibility="{x:Bind conv:XamlBind.Collapsed(ViewModel.HasPorts), Mode=OneWay}" />
+                                <ItemsRepeater ItemsSource="{x:Bind ViewModel.Ports}">
+                                    <ItemsRepeater.Layout>
+                                        <StackLayout Spacing="8" />
+                                    </ItemsRepeater.Layout>
+                                    <ItemsRepeater.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:PortItemViewModel">
+                                            <Border Padding="12" Style="{StaticResource CardBorderStyle}">
+                                                <StackPanel Spacing="6">
+                                                    <TextBlock FontWeight="SemiBold" Text="{x:Bind HeaderText, Mode=OneWay}" />
+                                                    <TextBlock
+                                                        FontSize="12"
+                                                        IsTextSelectionEnabled="True"
+                                                        Text="{x:Bind PublicUri, Mode=OneWay}"
+                                                        Visibility="{x:Bind conv:XamlBind.Visible(HasPublicUri), Mode=OneWay}" />
+                                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                                        <Button
+                                                            Command="{x:Bind CopyUrlCommand}"
+                                                            Content="Copy URL"
+                                                            Visibility="{x:Bind conv:XamlBind.Visible(HasPublicUri), Mode=OneWay}" />
+                                                        <Button
+                                                            Command="{x:Bind OpenUrlCommand}"
+                                                            Content="Open"
+                                                            Visibility="{x:Bind conv:XamlBind.Visible(HasPublicUri), Mode=OneWay}" />
+                                                        <Button
+                                                            Command="{x:Bind OpenInspectCommand}"
+                                                            Content="Inspect"
+                                                            Visibility="{x:Bind conv:XamlBind.Visible(HasInspectionUri), Mode=OneWay}" />
+                                                        <Button
+                                                            Command="{x:Bind CopySshCommand}"
+                                                            Content="Copy SSH"
+                                                            Visibility="{x:Bind conv:XamlBind.Visible(HasSshCommand), Mode=OneWay}" />
+                                                        <Button Command="{x:Bind EditCommand}" Content="Edit" />
+                                                        <Button Command="{x:Bind RemoveCommand}" Content="Remove" />
+                                                    </StackPanel>
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsRepeater.ItemTemplate>
+                                </ItemsRepeater>
+                            </StackPanel>
+
+                            <!-- Access Control Section -->
+                            <StackPanel Spacing="8">
+                                <Grid>
+                                    <TextBlock FontSize="15" FontWeight="SemiBold" Text="Access Control Rules" />
+                                    <Button
+                                        HorizontalAlignment="Right"
+                                        Command="{x:Bind ViewModel.AddRuleCommand}"
+                                        Content="Add Rule" />
+                                </Grid>
+                                <TextBlock
+                                    Style="{StaticResource SubtleLabelStyle}"
+                                    Text="Private (owner only). Add a rule to grant access."
+                                    Visibility="{x:Bind conv:XamlBind.Collapsed(ViewModel.HasAccessRules), Mode=OneWay}" />
+                                <ItemsRepeater ItemsSource="{x:Bind ViewModel.AccessRules}">
+                                    <ItemsRepeater.Layout>
+                                        <StackLayout Spacing="8" />
+                                    </ItemsRepeater.Layout>
+                                    <ItemsRepeater.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:AccessRuleItemViewModel">
+                                            <Border Padding="12" Style="{StaticResource CardBorderStyle}">
+                                                <Grid ColumnSpacing="8">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <StackPanel Spacing="2">
+                                                        <TextBlock FontWeight="SemiBold" Text="{x:Bind Headline, Mode=OneWay}" TextWrapping="Wrap" />
+                                                        <TextBlock Style="{StaticResource SubtleLabelStyle}" Text="{x:Bind ScopesLine, Mode=OneWay}" />
+                                                    </StackPanel>
+                                                    <Button
+                                                        Grid.Column="1"
+                                                        VerticalAlignment="Center"
+                                                        Command="{x:Bind RemoveCommand}"
+                                                        Content="Remove"
+                                                        Visibility="{x:Bind conv:XamlBind.Visible(CanRemove), Mode=OneWay}" />
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsRepeater.ItemTemplate>
+                                </ItemsRepeater>
+                            </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</Page>

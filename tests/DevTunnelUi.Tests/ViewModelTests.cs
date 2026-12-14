@@ -1,0 +1,260 @@
+using System.Diagnostics;
+using CommunityToolkit.Mvvm.Messaging;
+using DevTunnelUi.Core.Diagnostics;
+using DevTunnelUi.Core.Management;
+using DevTunnelUi.Core.Models;
+using DevTunnelUi.Core.Sessions;
+using DevTunnelUi.Core.Settings;
+using DevTunnelUi.Tests.Fakes;
+using DevTunnelUi.ViewModels;
+using DevTunnelUi.ViewModels.Abstractions;
+using DevTunnelUi.ViewModels.Messages;
+using Microsoft.DevTunnels.Contracts;
+using Xunit;
+
+namespace DevTunnelUi.Tests;
+
+public sealed class ViewModelTests
+{
+    [Fact]
+    public async Task MainWindowViewModel_ReceivesBannerAndNavigateMessagesAndTracksSessions()
+    {
+        WeakReferenceMessenger messenger = new();
+        FakeAuthService auth = new();
+        FakeTunnelManagementClient fakeMgmt = new();
+        fakeMgmt.Tunnels.Add(new Tunnel { TunnelId = "t1", ClusterId = "usw2", Name = "api" });
+        FakeManagementClientFactory mgmtFactory = new(fakeMgmt);
+        TraceSourceRingBuffer trace = new();
+        DevTunnelManagementService mgmt = new(mgmtFactory, trace);
+        FakeTunnelConnectionFactory connFactory = new();
+        TunnelSessionManager sessions = new(mgmt, mgmtFactory, connFactory, trace);
+
+        using MainWindowViewModel vm = new(auth, sessions, new ImmediateUiDispatcher(), messenger);
+        string? navigatedTo = null;
+        vm.NavigationRequested += (_, tag) => navigatedTo = tag;
+
+        Assert.Contains("alice@contoso.com", vm.AccountStatusText);
+        Assert.Equal("Idle — ready in tray", vm.SessionBadgeText);
+
+        messenger.Send(new BannerMessage("Copied", "https://example", BannerSeverity.Success));
+        Assert.True(vm.IsBannerOpen);
+        Assert.Equal("Copied", vm.BannerTitle);
+        Assert.Equal(BannerSeverity.Success, vm.BannerSeverity);
+
+        vm.DismissBannerCommand.Execute(null);
+        Assert.False(vm.IsBannerOpen);
+
+        messenger.Send(new NavigateMessage("sessions"));
+        Assert.Equal("sessions", vm.SelectedNavTag);
+        Assert.Equal("sessions", navigatedTo);
+
+        await sessions.StartHostingAsync(fakeMgmt.Tunnels[0]);
+        Assert.Equal("Hosting 1 tunnel(s)", vm.SessionBadgeText);
+    }
+
+    [Fact]
+    public async Task TunnelsViewModel_FiltersSelectsPinsAndHostsTunnel()
+    {
+        WeakReferenceMessenger messenger = new();
+        FakeAuthService auth = new();
+        FakeTunnelManagementClient fakeMgmt = new();
+        fakeMgmt.Tunnels.Add(new Tunnel
+        {
+            TunnelId = "t-web",
+            ClusterId = "usw2",
+            Name = "web-app",
+            Labels = ["frontend"],
+            Ports = [new TunnelPort { PortNumber = 3000, Protocol = TunnelProtocol.Http }],
+        });
+        fakeMgmt.Tunnels.Add(new Tunnel
+        {
+            TunnelId = "t-api",
+            ClusterId = "eus",
+            Name = "backend-api",
+            Labels = ["api"],
+        });
+
+        FakeManagementClientFactory mgmtFactory = new(fakeMgmt);
+        TraceSourceRingBuffer trace = new();
+        DevTunnelManagementService mgmt = new(mgmtFactory, trace);
+        FakeTunnelConnectionFactory connFactory = new();
+        TunnelSessionManager sessions = new(mgmt, mgmtFactory, connFactory, trace);
+        InMemorySettingsStore settings = new();
+        FakeDialogService dialogs = new();
+        FakeClipboardLauncher clipboard = new();
+
+        TunnelsViewModel vm = new(auth, mgmt, sessions, settings, dialogs, clipboard, new ImmediateUiDispatcher(), messenger);
+        await vm.ActivateAsync();
+
+        Assert.Equal(2, vm.FilteredTunnels.Count);
+        Assert.False(vm.ToggleHostCommand.CanExecute(null));
+
+        vm.SearchQuery = "frontend";
+        Assert.Single(vm.FilteredTunnels);
+        Assert.Equal("web-app", vm.FilteredTunnels[0].Title);
+
+        vm.SelectedTunnel = vm.FilteredTunnels[0];
+        Assert.True(vm.HasSelection);
+        Assert.True(vm.ToggleHostCommand.CanExecute(null));
+        Assert.Single(vm.Ports);
+
+        await vm.TogglePinCommand.ExecuteAsync(null);
+        Assert.Single(settings.Current.PinnedTunnels);
+        Assert.Equal("Unpin from Tray", vm.PinButtonText);
+
+        await vm.ToggleHostCommand.ExecuteAsync(null);
+        Assert.Equal(1, sessions.ActiveHostCount);
+        Assert.Equal("Stop Hosting", vm.HostButtonText);
+
+        vm.CopyCliCommand.Execute(null);
+        Assert.Single(clipboard.CopiedTexts);
+        Assert.Equal("devtunnel connect t-web.usw2", clipboard.CopiedTexts[0]);
+
+        vm.Deactivate();
+    }
+
+    [Fact]
+    public async Task SessionsViewModel_TracksActiveSessionsAndCanExecuteStopAll()
+    {
+        WeakReferenceMessenger messenger = new();
+        FakeTunnelManagementClient fakeMgmt = new();
+        FakeManagementClientFactory mgmtFactory = new(fakeMgmt);
+        TraceSourceRingBuffer trace = new();
+        DevTunnelManagementService mgmt = new(mgmtFactory, trace);
+        FakeTunnelConnectionFactory connFactory = new();
+        TunnelSessionManager sessions = new(mgmt, mgmtFactory, connFactory, trace);
+        InMemorySettingsStore settings = new();
+        FakeDialogService dialogs = new()
+        {
+            NextQuickHost = new QuickHostResult([5000], TunnelProtocol.Http, "quick-api", AllowAnonymous: true),
+        };
+        FakeClipboardLauncher clipboard = new();
+
+        SessionsViewModel vm = new(sessions, settings, dialogs, clipboard, new ImmediateUiDispatcher(), messenger);
+        vm.Activate();
+        Assert.False(vm.HasSessions);
+        Assert.False(vm.StopAllCommand.CanExecute(null));
+
+        await vm.QuickHostCommand.ExecuteAsync(null);
+        Assert.True(vm.HasSessions);
+        Assert.True(vm.StopAllCommand.CanExecute(null));
+        Assert.Single(vm.Sessions);
+        Assert.True(vm.Sessions[0].IsHost);
+
+        await vm.StopAllCommand.ExecuteAsync(null);
+        Assert.False(vm.HasSessions);
+        Assert.Empty(vm.Sessions);
+        vm.Deactivate();
+    }
+
+    [Fact]
+    public async Task DiagnosticsViewModel_FiltersLogLevelAndLoadsQuotasAndClusters()
+    {
+        WeakReferenceMessenger messenger = new();
+        FakeAuthService auth = new();
+        FakeTunnelManagementClient fakeMgmt = new();
+        fakeMgmt.Clusters.Add(new ClusterDetails("usw2", "https://usw2.example", "West US 2"));
+        fakeMgmt.Recommendations = new ClusterRecommendationResponse { RecommendedClusterId = "usw2" };
+        fakeMgmt.Limits.Add(new NamedRateStatus { Name = "Tunnels", Current = 2, Limit = 10 });
+
+        TraceSourceRingBuffer trace = new();
+        trace.Log(TraceEventType.Information, "Test", "info-line");
+        trace.Log(TraceEventType.Error, "Test", "error-line");
+
+        DevTunnelManagementService mgmt = new(new FakeManagementClientFactory(fakeMgmt), trace);
+        FakeClipboardLauncher clipboard = new();
+
+        DiagnosticsViewModel vm = new(auth, mgmt, trace, clipboard, new ImmediateUiDispatcher(), messenger);
+        await vm.ActivateAsync();
+
+        Assert.Single(vm.Clusters);
+        Assert.Contains("★", vm.Clusters[0].DisplayText);
+        Assert.Single(vm.Quotas);
+        Assert.False(vm.ShowQuotasEmpty);
+        Assert.Contains("info-line", vm.LogText);
+        Assert.Contains("error-line", vm.LogText);
+
+        // Index 3 = Error only
+        vm.SelectedLevelIndex = 3;
+        Assert.DoesNotContain("info-line", vm.LogText);
+        Assert.Contains("error-line", vm.LogText);
+
+        vm.CopyLogsCommand.Execute(null);
+        Assert.Single(clipboard.CopiedTexts);
+
+        vm.ClearLogsCommand.Execute(null);
+        Assert.Equal(string.Empty, vm.LogText);
+        vm.Deactivate();
+    }
+
+    [Fact]
+    public async Task AccountViewModel_CancelCommandCancelsDeviceCodeSignIn()
+    {
+        WeakReferenceMessenger messenger = new();
+        TaskCompletionSource promptShown = new();
+        FakeAuthService auth = new()
+        {
+            OnSignInMicrosoft = async (cb, ct) =>
+            {
+                if (cb is not null)
+                {
+                    await cb(new DeviceCodePromptInfo("Enter code", "https://microsoft.com/devicelogin", "ABCD-1234"), ct);
+                }
+
+                promptShown.TrySetResult();
+                await Task.Delay(Timeout.Infinite, ct);
+                return AccountInfo.SignedOut;
+            },
+        };
+        InMemorySettingsStore settings = new();
+        FakeDialogService dialogs = new();
+        FakeClipboardLauncher clipboard = new();
+
+        AccountViewModel vm = new(auth, settings, dialogs, clipboard, new ImmediateUiDispatcher(), messenger);
+        vm.Activate();
+
+        Task signInTask = vm.SignInMicrosoftDeviceCodeCommand.ExecuteAsync(null);
+        await promptShown.Task.WaitAsync(TimeSpan.FromSeconds(2));
+
+        Assert.True(vm.IsDeviceCodeVisible);
+        Assert.Equal("ABCD-1234", vm.DeviceCodeValue);
+
+        vm.CopyDeviceCodeCommand.Execute(null);
+        Assert.Contains("ABCD-1234", clipboard.CopiedTexts);
+
+        vm.CancelActiveSignInCommand.Execute(null);
+        await signInTask;
+
+        Assert.False(vm.IsDeviceCodeVisible);
+        Assert.False(vm.IsBusy);
+        vm.Deactivate();
+    }
+
+    [Fact]
+    public async Task SettingsViewModel_LoadsPersistsAndUnpins()
+    {
+        WeakReferenceMessenger messenger = new();
+        InMemorySettingsStore settings = new();
+        await settings.SaveAsync(new AppSettings
+        {
+            DefaultPortProtocol = "https",
+            PinnedTunnels = [new PinnedTunnelEntry { TunnelId = "t1", ClusterId = "usw2", DisplayName = "My Tunnel" }],
+        });
+
+        FakeAuthService auth = new();
+        FakeStartupTaskService startup = new();
+        SettingsViewModel vm = new(settings, auth, startup, messenger);
+
+        await vm.LoadCommand.ExecuteAsync(null);
+        Assert.Equal(2, vm.SelectedProtocolIndex); // https
+        Assert.True(vm.HasPinnedTunnels);
+        Assert.Single(vm.PinnedTunnels);
+
+        await vm.PinnedTunnels[0].UnpinCommand.ExecuteAsync(null);
+        Assert.False(vm.HasPinnedTunnels);
+        Assert.Empty(settings.Current.PinnedTunnels);
+
+        await vm.ApplyShareCliCacheAsync(false);
+        Assert.False(auth.ShareCliTokenCache);
+    }
+}

@@ -1,0 +1,29 @@
+<Solution>
+  <File Path="README.md" />
+  <File Path="CHANGELOG.md" />
+  <File Path="LICENSE" />
+  <File Path="Directory.Build.props" />
+  <File Path="Directory.Packages.props" />
+  <File Path="global.json" />
+  <File Path="packaging/Build-Msix.ps1" />
+  <Folder Name="/src/">
+    <Project Path="src/DevTunnelUi.Core/DevTunnelUi.Core.csproj">
+      <Platform Project="x64" />
+      <Platform Solution="*|arm64" Project="arm64" />
+    </Project>
+    <Project Path="src/DevTunnelUi.ViewModels/DevTunnelUi.ViewModels.csproj">
+      <Platform Project="x64" />
+      <Platform Solution="*|arm64" Project="arm64" />
+    </Project>
+    <Project Path="src/DevTunnelUi.App/DevTunnelUi.App.csproj">
+      <Platform Project="x64" />
+      <Platform Solution="*|arm64" Project="arm64" />
+    </Project>
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DevTunnelUi.Tests/DevTunnelUi.Tests.csproj">
+      <Platform Project="x64" />
+      <Platform Solution="*|arm64" Project="arm64" />
+    </Project>
+  </Folder>
+</Solution>

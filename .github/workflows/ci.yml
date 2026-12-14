@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Run unit tests (Core + ViewModels + Dialog Validation)
+        shell: pwsh
+        run: dotnet test tests\DevTunnelUi.Tests\DevTunnelUi.Tests.csproj -p:Platform=x64 -c Release
+
+      - name: Build WinUI 3 MSIX (x64)
+        shell: pwsh
+        run: .\packaging\Build-Msix.ps1 -Configuration Release -Platform x64
+
+      - name: Upload x64 MSIX artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DevTunnelUi-x64-msix
+          path: out/msix/DevTunnelUi_x64.msix

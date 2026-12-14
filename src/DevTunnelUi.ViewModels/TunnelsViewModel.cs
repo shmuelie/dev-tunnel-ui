@@ -1,0 +1,896 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Messaging;
+using DevTunnelUi.Core.Abstractions;
+using DevTunnelUi.Core.Models;
+using DevTunnelUi.Core.Sessions;
+using DevTunnelUi.Core.Settings;
+using DevTunnelUi.ViewModels.Abstractions;
+using DevTunnelUi.ViewModels.Messages;
+using Microsoft.DevTunnels.Contracts;
+
+namespace DevTunnelUi.ViewModels;
+
+public sealed partial class TunnelItemViewModel : ObservableObject
+{
+    public TunnelItemViewModel(
+        Tunnel tunnel,
+        string title,
+        string subtitle,
+        string statsLine,
+        string liveBadge)
+    {
+        Tunnel = tunnel;
+        Title = title;
+        Subtitle = subtitle;
+        StatsLine = statsLine;
+        LiveBadge = liveBadge;
+    }
+
+    public Tunnel Tunnel { get; }
+
+    [ObservableProperty]
+    public partial string Title { get; set; }
+
+    [ObservableProperty]
+    public partial string Subtitle { get; set; }
+
+    [ObservableProperty]
+    public partial string StatsLine { get; set; }
+
+    [ObservableProperty]
+    public partial string LiveBadge { get; set; }
+}
+
+public sealed partial class PortItemViewModel : ObservableObject
+{
+    private readonly IClipboardLauncher clipboard;
+    private readonly IMessenger messenger;
+    private readonly Func<TunnelPort, Task> onEdit;
+    private readonly Func<ushort, Task> onRemove;
+
+    public PortItemViewModel(
+        TunnelPort port,
+        TunnelEndpoint? endpoint,
+        IClipboardLauncher clipboard,
+        IMessenger messenger,
+        Func<TunnelPort, Task> onEdit,
+        Func<ushort, Task> onRemove)
+    {
+        Port = port;
+        this.clipboard = clipboard;
+        this.messenger = messenger;
+        this.onEdit = onEdit;
+        this.onRemove = onRemove;
+
+        string namePart = string.IsNullOrWhiteSpace(port.Name) ? string.Empty : $" — {port.Name}";
+        HeaderText = $"Port {port.PortNumber} ({port.Protocol ?? TunnelProtocol.Auto}){namePart}";
+        PublicUri = port.PortForwardingUris?.FirstOrDefault()
+            ?? (endpoint is not null ? TunnelEndpoint.GetPortUri(endpoint, port.PortNumber)?.ToString() : null)
+            ?? string.Empty;
+        InspectionUri = port.InspectionUri ?? string.Empty;
+        SshCommand = (endpoint is not null ? TunnelEndpoint.GetPortSshCommand(endpoint, port.PortNumber) : null) ?? string.Empty;
+
+        HasPublicUri = !string.IsNullOrWhiteSpace(PublicUri);
+        HasInspectionUri = !string.IsNullOrWhiteSpace(InspectionUri);
+        HasSshCommand = !string.IsNullOrWhiteSpace(SshCommand);
+    }
+
+    public TunnelPort Port { get; }
+
+    [ObservableProperty]
+    public partial string HeaderText { get; set; }
+
+    [ObservableProperty]
+    public partial string PublicUri { get; set; }
+
+    [ObservableProperty]
+    public partial string InspectionUri { get; set; }
+
+    [ObservableProperty]
+    public partial string SshCommand { get; set; }
+
+    [ObservableProperty]
+    public partial bool HasPublicUri { get; set; }
+
+    [ObservableProperty]
+    public partial bool HasInspectionUri { get; set; }
+
+    [ObservableProperty]
+    public partial bool HasSshCommand { get; set; }
+
+    [RelayCommand]
+    private void CopyUrl()
+    {
+        if (HasPublicUri)
+        {
+            clipboard.CopyText(PublicUri);
+            messenger.Send(new BannerMessage("Copied", PublicUri, BannerSeverity.Success));
+        }
+    }
+
+    [RelayCommand]
+    private void OpenUrl()
+    {
+        if (HasPublicUri)
+        {
+            clipboard.OpenUrl(PublicUri);
+        }
+    }
+
+    [RelayCommand]
+    private void OpenInspect()
+    {
+        if (HasInspectionUri)
+        {
+            clipboard.OpenUrl(InspectionUri);
+        }
+    }
+
+    [RelayCommand]
+    private void CopySsh()
+    {
+        if (HasSshCommand)
+        {
+            clipboard.CopyText(SshCommand);
+            messenger.Send(new BannerMessage("Copied SSH command", SshCommand, BannerSeverity.Success));
+        }
+    }
+
+    [RelayCommand]
+    private Task EditAsync() => onEdit(Port);
+
+    [RelayCommand]
+    private Task RemoveAsync() => onRemove(Port.PortNumber);
+}
+
+public sealed partial class AccessRuleItemViewModel : ObservableObject
+{
+    private readonly Func<int, Task> onRemove;
+
+    public AccessRuleItemViewModel(AccessRuleView rule, Func<int, Task> onRemove)
+    {
+        Index = rule.Index;
+        this.onRemove = onRemove;
+        string action = rule.IsDeny ? "DENY" : "ALLOW";
+        Headline = $"{action} · {rule.EntryType}: {rule.SubjectsDisplay}";
+        ScopesLine = $"Scopes: {rule.ScopesDisplay}{(rule.IsInherited ? " (inherited)" : string.Empty)}";
+        CanRemove = !rule.IsInherited;
+    }
+
+    public int Index { get; }
+
+    [ObservableProperty]
+    public partial string Headline { get; set; }
+
+    [ObservableProperty]
+    public partial string ScopesLine { get; set; }
+
+    [ObservableProperty]
+    public partial bool CanRemove { get; set; }
+
+    [RelayCommand]
+    private Task RemoveAsync() => onRemove(Index);
+}
+
+public sealed partial class TunnelsViewModel : ObservableObject
+{
+    private readonly IDevTunnelAuthService authService;
+    private readonly IDevTunnelManagementService managementService;
+    private readonly ITunnelSessionManager sessionManager;
+    private readonly IAppSettingsStore settingsStore;
+    private readonly IDialogService dialogService;
+    private readonly IClipboardLauncher clipboard;
+    private readonly IUiDispatcher dispatcher;
+    private readonly IMessenger messenger;
+
+    private List<Tunnel> allTunnels = [];
+    private string? preferredTunnelId;
+    private string? preferredClusterId;
+    private bool subscribed;
+    private bool suppressOwnedOnlyReload;
+
+    public TunnelsViewModel(
+        IDevTunnelAuthService authService,
+        IDevTunnelManagementService managementService,
+        ITunnelSessionManager sessionManager,
+        IAppSettingsStore settingsStore,
+        IDialogService dialogService,
+        IClipboardLauncher clipboard,
+        IUiDispatcher dispatcher,
+        IMessenger messenger)
+    {
+        this.authService = authService;
+        this.managementService = managementService;
+        this.sessionManager = sessionManager;
+        this.settingsStore = settingsStore;
+        this.dialogService = dialogService;
+        this.clipboard = clipboard;
+        this.dispatcher = dispatcher;
+        this.messenger = messenger;
+
+        SearchQuery = string.Empty;
+        suppressOwnedOnlyReload = true;
+        OwnedOnly = true;
+        suppressOwnedOnlyReload = false;
+
+        EmptyListText = "No tunnels found. Sign in or create a tunnel.";
+        IsEmptyList = true;
+        DetailTitle = string.Empty;
+        DetailMeta = string.Empty;
+        DetailDescription = string.Empty;
+        HostButtonText = "Start Hosting";
+        PinButtonText = "Pin to Tray";
+    }
+
+    public ObservableCollection<TunnelItemViewModel> FilteredTunnels { get; } = [];
+    public ObservableCollection<PortItemViewModel> Ports { get; } = [];
+    public ObservableCollection<AccessRuleItemViewModel> AccessRules { get; } = [];
+
+    [ObservableProperty]
+    public partial string SearchQuery { get; set; }
+
+    [ObservableProperty]
+    public partial bool OwnedOnly { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsBusy { get; set; }
+
+    [ObservableProperty]
+    public partial string EmptyListText { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsEmptyList { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSelection))]
+    [NotifyCanExecuteChangedFor(nameof(ToggleHostCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ConnectSelectedCommand))]
+    [NotifyCanExecuteChangedFor(nameof(TogglePinCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CopyCliCommand))]
+    [NotifyCanExecuteChangedFor(nameof(MintTokenCommand))]
+    [NotifyCanExecuteChangedFor(nameof(DeleteTunnelCommand))]
+    [NotifyCanExecuteChangedFor(nameof(AddPortCommand))]
+    [NotifyCanExecuteChangedFor(nameof(AddRuleCommand))]
+    public partial TunnelItemViewModel? SelectedTunnel { get; set; }
+
+    public bool HasSelection => SelectedTunnel is not null;
+
+    [ObservableProperty]
+    public partial string DetailTitle { get; set; }
+
+    [ObservableProperty]
+    public partial string DetailMeta { get; set; }
+
+    [ObservableProperty]
+    public partial string DetailDescription { get; set; }
+
+    [ObservableProperty]
+    public partial string HostButtonText { get; set; }
+
+    [ObservableProperty]
+    public partial string PinButtonText { get; set; }
+
+    [ObservableProperty]
+    public partial bool HasPorts { get; set; }
+
+    [ObservableProperty]
+    public partial bool HasAccessRules { get; set; }
+
+    public async Task ActivateAsync()
+    {
+        if (!subscribed)
+        {
+            sessionManager.SessionsChanged += OnSessionsChanged;
+            authService.AccountChanged += OnAccountChanged;
+            subscribed = true;
+        }
+
+        await RefreshAsync();
+    }
+
+    public void Deactivate()
+    {
+        if (subscribed)
+        {
+            sessionManager.SessionsChanged -= OnSessionsChanged;
+            authService.AccountChanged -= OnAccountChanged;
+            subscribed = false;
+        }
+    }
+
+    partial void OnSearchQueryChanged(string value) => ApplyFilter();
+
+    partial void OnOwnedOnlyChanged(bool value)
+    {
+        if (!suppressOwnedOnlyReload)
+        {
+            _ = RefreshCommand.ExecuteAsync(null);
+        }
+    }
+
+    partial void OnSelectedTunnelChanged(TunnelItemViewModel? value)
+    {
+        if (value is null)
+        {
+            Ports.Clear();
+            AccessRules.Clear();
+            HasPorts = false;
+            HasAccessRules = false;
+            return;
+        }
+
+        preferredTunnelId = value.Tunnel.TunnelId;
+        preferredClusterId = value.Tunnel.ClusterId;
+        _ = RenderDetailAsync(value.Tunnel);
+    }
+
+    [RelayCommand]
+    public async Task RefreshAsync()
+    {
+        IsBusy = true;
+        try
+        {
+            if (!authService.CurrentAccount.IsSignedIn)
+            {
+                AccountInfo refreshed = await authService.RefreshCurrentAccountAsync();
+                if (!refreshed.IsSignedIn)
+                {
+                    allTunnels = [];
+                    ApplyFilter();
+                    EmptyListText = "Not signed in. Open the Account tab to sign in with Microsoft or GitHub.";
+                    return;
+                }
+            }
+
+            IReadOnlyList<Tunnel> tunnels = await managementService.ListTunnelsAsync(ownedTunnelsOnly: OwnedOnly);
+            allTunnels = [.. tunnels];
+            ApplyFilter();
+
+            if (SelectedTunnel is not null)
+            {
+                await RenderDetailAsync(SelectedTunnel.Tunnel);
+            }
+        }
+        catch (Exception ex)
+        {
+            messenger.Send(new BannerMessage("Failed to list tunnels", ex.Message, BannerSeverity.Error));
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task CreateTunnelAsync()
+    {
+        try
+        {
+            IReadOnlyList<ClusterDetails> clusters = [];
+            string? recommended = null;
+            try
+            {
+                clusters = await managementService.ListClustersAsync();
+                recommended = (await managementService.GetClusterRecommendationsAsync())?.RecommendedClusterId;
+            }
+            catch
+            {
+                // Cluster list is optional; Auto remains selectable.
+            }
+
+            CreateTunnelRequest? request = await dialogService.ShowCreateTunnelAsync(
+                clusters,
+                recommended,
+                settingsStore.Current.DefaultPortProtocol);
+
+            if (request is null)
+            {
+                return;
+            }
+
+            IsBusy = true;
+            Tunnel created = await managementService.CreateTunnelAsync(request);
+            preferredTunnelId = created.TunnelId;
+            preferredClusterId = created.ClusterId;
+            await RefreshAsync();
+            messenger.Send(new BannerMessage("Tunnel created", $"{created.TunnelId}.{created.ClusterId}", BannerSeverity.Success));
+        }
+        catch (Exception ex)
+        {
+            messenger.Send(new BannerMessage("Create tunnel failed", ex.Message, BannerSeverity.Error));
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task QuickHostAsync()
+    {
+        QuickHostResult? result = await dialogService.ShowQuickHostAsync(settingsStore.Current.DefaultPortProtocol);
+        if (result is null)
+        {
+            return;
+        }
+
+        if (result.Ports.Length == 0)
+        {
+            messenger.Send(new BannerMessage("Invalid ports", "Enter at least one valid port number (1-65535).", BannerSeverity.Warning));
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            TunnelSessionSnapshot snap = await sessionManager.QuickHostAsync(
+                result.Ports,
+                result.Protocol,
+                result.AllowAnonymous,
+                result.TunnelName,
+                settingsStore.Current.AutoReconnect);
+
+            preferredTunnelId = snap.TunnelId;
+            preferredClusterId = snap.ClusterId;
+            messenger.Send(new BannerMessage("Quick host started", $"Hosting {snap.DisplayName}", BannerSeverity.Success));
+            await RefreshAsync();
+        }
+        catch (Exception ex)
+        {
+            messenger.Send(new BannerMessage("Quick host failed", ex.Message, BannerSeverity.Error));
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private Task ConnectAsync() => PromptConnectAsync(null, null);
+
+    [RelayCommand(CanExecute = nameof(HasSelection))]
+    private Task ConnectSelectedAsync() =>
+        SelectedTunnel is { } item
+            ? PromptConnectAsync(item.Tunnel.TunnelId, item.Tunnel.ClusterId)
+            : Task.CompletedTask;
+
+    [RelayCommand(CanExecute = nameof(HasSelection))]
+    private async Task ToggleHostAsync()
+    {
+        if (SelectedTunnel?.Tunnel is not { } tunnel)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            if (IsHostingLocally(tunnel))
+            {
+                await sessionManager.StopHostingAsync(tunnel.TunnelId!, tunnel.ClusterId!);
+                messenger.Send(new BannerMessage("Stopped hosting", tunnel.TunnelId!, BannerSeverity.Informational));
+            }
+            else
+            {
+                TunnelSessionSnapshot snap = await sessionManager.StartHostingAsync(tunnel, settingsStore.Current.AutoReconnect);
+                messenger.Send(new BannerMessage("Hosting started", snap.DisplayName, BannerSeverity.Success));
+            }
+
+            await RefreshAsync();
+        }
+        catch (Exception ex)
+        {
+            messenger.Send(new BannerMessage("Host action failed", ex.Message, BannerSeverity.Error));
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(HasSelection))]
+    private async Task TogglePinAsync()
+    {
+        if (SelectedTunnel?.Tunnel is not { } tunnel
+            || string.IsNullOrWhiteSpace(tunnel.TunnelId)
+            || string.IsNullOrWhiteSpace(tunnel.ClusterId))
+        {
+            return;
+        }
+
+        AppSettings current = settingsStore.Current;
+        List<PinnedTunnelEntry> pinned = [.. current.PinnedTunnels];
+        int existingIndex = pinned.FindIndex(p =>
+            string.Equals(p.TunnelId, tunnel.TunnelId, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(p.ClusterId, tunnel.ClusterId, StringComparison.OrdinalIgnoreCase));
+
+        if (existingIndex >= 0)
+        {
+            pinned.RemoveAt(existingIndex);
+        }
+        else
+        {
+            pinned.Add(new PinnedTunnelEntry
+            {
+                TunnelId = tunnel.TunnelId,
+                ClusterId = tunnel.ClusterId,
+                DisplayName = tunnel.Name ?? $"{tunnel.TunnelId}.{tunnel.ClusterId}",
+                DefaultPorts = (tunnel.Ports ?? []).Select(p => p.PortNumber).ToArray(),
+            });
+        }
+
+        await settingsStore.SaveAsync(current with { PinnedTunnels = pinned });
+        await RenderDetailAsync(tunnel);
+    }
+
+    [RelayCommand(CanExecute = nameof(HasSelection))]
+    private void CopyCli()
+    {
+        if (SelectedTunnel?.Tunnel is not { } tunnel)
+        {
+            return;
+        }
+
+        string cmd = $"devtunnel connect {tunnel.TunnelId}.{tunnel.ClusterId}";
+        clipboard.CopyText(cmd);
+        messenger.Send(new BannerMessage("Copied CLI command", cmd, BannerSeverity.Success));
+    }
+
+    [RelayCommand(CanExecute = nameof(HasSelection))]
+    private async Task MintTokenAsync()
+    {
+        if (SelectedTunnel?.Tunnel is not { } tunnel)
+        {
+            return;
+        }
+
+        string[]? scopes = await dialogService.ShowMintTokenScopesAsync();
+        if (scopes is null || scopes.Length == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            IReadOnlyList<MintedAccessToken> minted = await managementService.MintAccessTokensAsync(tunnel, scopes);
+            if (minted.Count == 0)
+            {
+                messenger.Send(new BannerMessage("No token returned", "The service did not return an access token.", BannerSeverity.Warning));
+                return;
+            }
+
+            clipboard.CopyText(minted[0].Token);
+            messenger.Send(new BannerMessage(
+                $"Copied '{minted[0].Scope}' token",
+                minted[0].Expiration is { } exp ? $"Expires {exp.ToLocalTime():g}" : "Copied to clipboard.",
+                BannerSeverity.Success));
+        }
+        catch (Exception ex)
+        {
+            messenger.Send(new BannerMessage("Mint token failed", ex.Message, BannerSeverity.Error));
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(HasSelection))]
+    private async Task DeleteTunnelAsync()
+    {
+        if (SelectedTunnel?.Tunnel is not { } tunnel)
+        {
+            return;
+        }
+
+        bool confirmed = await dialogService.ConfirmAsync(
+            "Delete tunnel?",
+            $"Permanently delete tunnel '{tunnel.Name ?? tunnel.TunnelId}' ({tunnel.TunnelId}.{tunnel.ClusterId})?",
+            "Delete");
+
+        if (!confirmed)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            if (IsHostingLocally(tunnel))
+            {
+                await sessionManager.StopHostingAsync(tunnel.TunnelId!, tunnel.ClusterId!);
+            }
+
+            await managementService.DeleteTunnelAsync(tunnel.TunnelId!, tunnel.ClusterId!);
+            preferredTunnelId = null;
+            preferredClusterId = null;
+            SelectedTunnel = null;
+            await RefreshAsync();
+            messenger.Send(new BannerMessage("Tunnel deleted", "The tunnel has been removed.", BannerSeverity.Informational));
+        }
+        catch (Exception ex)
+        {
+            messenger.Send(new BannerMessage("Delete failed", ex.Message, BannerSeverity.Error));
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(HasSelection))]
+    private async Task AddPortAsync()
+    {
+        if (SelectedTunnel?.Tunnel is { } tunnel)
+        {
+            await EditPortAsync(tunnel, existing: null);
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(HasSelection))]
+    private async Task AddRuleAsync()
+    {
+        if (SelectedTunnel?.Tunnel is not { } tunnel)
+        {
+            return;
+        }
+
+        AccessRuleInput? input = await dialogService.ShowAddAccessRuleAsync();
+        if (input is null)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            await managementService.AddAccessRuleAsync(tunnel, input);
+            await RefreshAsync();
+            messenger.Send(new BannerMessage("Access rule added", "Tunnel access control updated.", BannerSeverity.Success));
+        }
+        catch (Exception ex)
+        {
+            messenger.Send(new BannerMessage("Add rule failed", ex.Message, BannerSeverity.Error));
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private async Task PromptConnectAsync(string? tunnelId, string? clusterId)
+    {
+        ConnectTunnelResult? result = await dialogService.ShowConnectTunnelAsync(tunnelId, clusterId);
+        if (result is null || string.IsNullOrWhiteSpace(result.TunnelId))
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            TunnelSessionSnapshot snap = await sessionManager.StartConnectingAsync(
+                result.TunnelId,
+                result.ClusterId,
+                result.AccessToken,
+                settingsStore.Current.AutoReconnect);
+            messenger.Send(new BannerMessage("Connected", $"Connected to {snap.DisplayName}", BannerSeverity.Success));
+            messenger.Send(new NavigateMessage("sessions"));
+        }
+        catch (Exception ex)
+        {
+            messenger.Send(new BannerMessage("Connect failed", ex.Message, BannerSeverity.Error));
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private async Task EditPortAsync(Tunnel tunnel, TunnelPort? existing)
+    {
+        UpsertPortRequest? request = await dialogService.ShowUpsertPortAsync(existing, settingsStore.Current.DefaultPortProtocol);
+        if (request is null)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            await managementService.UpsertPortAsync(tunnel, request);
+            if (IsHostingLocally(tunnel))
+            {
+                await sessionManager.RefreshHostedPortsAsync(tunnel.TunnelId!, tunnel.ClusterId!);
+            }
+
+            await RefreshAsync();
+            messenger.Send(new BannerMessage("Port saved", "Port configuration updated.", BannerSeverity.Success));
+        }
+        catch (Exception ex)
+        {
+            messenger.Send(new BannerMessage("Save port failed", ex.Message, BannerSeverity.Error));
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private async Task DeletePortAsync(Tunnel tunnel, ushort portNumber)
+    {
+        IsBusy = true;
+        try
+        {
+            await managementService.DeletePortAsync(tunnel, portNumber);
+            if (IsHostingLocally(tunnel))
+            {
+                await sessionManager.RefreshHostedPortsAsync(tunnel.TunnelId!, tunnel.ClusterId!);
+            }
+
+            await RefreshAsync();
+            messenger.Send(new BannerMessage("Port removed", $"Removed port {portNumber}.", BannerSeverity.Informational));
+        }
+        catch (Exception ex)
+        {
+            messenger.Send(new BannerMessage("Remove port failed", ex.Message, BannerSeverity.Error));
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private async Task RemoveAccessRuleAsync(Tunnel tunnel, int ruleIndex)
+    {
+        IsBusy = true;
+        try
+        {
+            await managementService.RemoveAccessRuleAsync(tunnel, ruleIndex);
+            await RefreshAsync();
+            messenger.Send(new BannerMessage("Access rule removed", "Tunnel access control updated.", BannerSeverity.Informational));
+        }
+        catch (Exception ex)
+        {
+            messenger.Send(new BannerMessage("Remove rule failed", ex.Message, BannerSeverity.Error));
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private void ApplyFilter()
+    {
+        string query = SearchQuery?.Trim() ?? string.Empty;
+        IReadOnlyList<TunnelSessionSnapshot> activeSessions = sessionManager.Sessions;
+
+        IEnumerable<Tunnel> filtered = allTunnels;
+        if (!string.IsNullOrWhiteSpace(query))
+        {
+            filtered = filtered.Where(t =>
+                (t.Name?.Contains(query, StringComparison.OrdinalIgnoreCase) == true)
+                || (t.TunnelId?.Contains(query, StringComparison.OrdinalIgnoreCase) == true)
+                || (t.ClusterId?.Contains(query, StringComparison.OrdinalIgnoreCase) == true)
+                || (t.Labels?.Any(l => l.Contains(query, StringComparison.OrdinalIgnoreCase)) == true));
+        }
+
+        string? keepId = SelectedTunnel?.Tunnel.TunnelId ?? preferredTunnelId;
+        string? keepCluster = SelectedTunnel?.Tunnel.ClusterId ?? preferredClusterId;
+
+        FilteredTunnels.Clear();
+        TunnelItemViewModel? restoredSelection = null;
+
+        foreach (Tunnel t in filtered)
+        {
+            bool hostingHere = activeSessions.Any(s =>
+                s.Kind == TunnelSessionKind.Host
+                && string.Equals(s.TunnelId, t.TunnelId, StringComparison.OrdinalIgnoreCase));
+            bool connectedHere = activeSessions.Any(s =>
+                s.Kind == TunnelSessionKind.Client
+                && string.Equals(s.TunnelId, t.TunnelId, StringComparison.OrdinalIgnoreCase));
+
+            string badge = (hostingHere, connectedHere) switch
+            {
+                (true, true) => "HOSTING · CLIENT",
+                (true, false) => "HOSTING",
+                (false, true) => "CONNECTED",
+                _ => (t.Status?.HostConnectionCount?.Current ?? 0) > 0 ? "REMOTE HOST" : string.Empty,
+            };
+
+            string labels = t.Labels is { Length: > 0 } ? $" · {string.Join(", ", t.Labels)}" : string.Empty;
+            ulong portCount = t.Ports is not null ? (ulong)t.Ports.Length : (t.Status?.PortCount?.Current ?? 0);
+            ulong hosts = t.Status?.HostConnectionCount?.Current ?? 0;
+            ulong clients = t.Status?.ClientConnectionCount?.Current ?? 0;
+
+            TunnelItemViewModel vm = new(
+                t,
+                !string.IsNullOrWhiteSpace(t.Name) ? t.Name : t.TunnelId ?? "(unnamed)",
+                $"{t.TunnelId}.{t.ClusterId}{labels}",
+                $"{portCount} port(s) · {hosts} host(s) · {clients} client(s)",
+                badge);
+
+            FilteredTunnels.Add(vm);
+
+            if (keepId is not null
+                && string.Equals(t.TunnelId, keepId, StringComparison.OrdinalIgnoreCase)
+                && (string.IsNullOrWhiteSpace(keepCluster) || string.Equals(t.ClusterId, keepCluster, StringComparison.OrdinalIgnoreCase)))
+            {
+                restoredSelection = vm;
+            }
+        }
+
+        IsEmptyList = FilteredTunnels.Count == 0;
+        if (IsEmptyList && authService.CurrentAccount.IsSignedIn)
+        {
+            EmptyListText = "No tunnels match the current filter.";
+        }
+
+        SelectedTunnel = restoredSelection;
+    }
+
+    private async Task RenderDetailAsync(Tunnel tunnel)
+    {
+        DetailTitle = !string.IsNullOrWhiteSpace(tunnel.Name)
+            ? $"{tunnel.Name} ({tunnel.TunnelId}.{tunnel.ClusterId})"
+            : $"{tunnel.TunnelId}.{tunnel.ClusterId}";
+
+        string exp = tunnel.Expiration is { } dt ? dt.ToLocalTime().ToString("g") : "Default";
+        string labels = tunnel.Labels is { Length: > 0 } ? string.Join(", ", tunnel.Labels) : "None";
+        DetailMeta = $"Cluster: {tunnel.ClusterId}  ·  Labels: {labels}  ·  Expires: {exp}  ·  Hosts: {tunnel.Status?.HostConnectionCount?.Current ?? 0}  ·  Clients: {tunnel.Status?.ClientConnectionCount?.Current ?? 0}";
+        DetailDescription = string.IsNullOrWhiteSpace(tunnel.Description) ? "No description." : tunnel.Description;
+
+        HostButtonText = IsHostingLocally(tunnel) ? "Stop Hosting" : "Start Hosting";
+
+        bool isPinned = settingsStore.Current.PinnedTunnels.Any(p =>
+            string.Equals(p.TunnelId, tunnel.TunnelId, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(p.ClusterId, tunnel.ClusterId, StringComparison.OrdinalIgnoreCase));
+        PinButtonText = isPinned ? "Unpin from Tray" : "Pin to Tray";
+
+        TunnelEndpoint? endpoint = tunnel.Endpoints?.FirstOrDefault();
+        Ports.Clear();
+        foreach (TunnelPort port in (tunnel.Ports ?? []).OrderBy(p => p.PortNumber))
+        {
+            Ports.Add(new PortItemViewModel(
+                port,
+                endpoint,
+                clipboard,
+                messenger,
+                p => EditPortAsync(tunnel, p),
+                portNum => DeletePortAsync(tunnel, portNum)));
+        }
+
+        HasPorts = Ports.Count > 0;
+
+        AccessRules.Clear();
+        IReadOnlyList<AccessRuleView> rules = await managementService.GetAccessRulesAsync(tunnel);
+        foreach (AccessRuleView rule in rules)
+        {
+            AccessRules.Add(new AccessRuleItemViewModel(rule, idx => RemoveAccessRuleAsync(tunnel, idx)));
+        }
+
+        HasAccessRules = AccessRules.Count > 0;
+    }
+
+    private bool IsHostingLocally(Tunnel tunnel) =>
+        sessionManager.Sessions.Any(s =>
+            s.Kind == TunnelSessionKind.Host
+            && string.Equals(s.TunnelId, tunnel.TunnelId, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(s.ClusterId, tunnel.ClusterId, StringComparison.OrdinalIgnoreCase));
+
+    private void OnSessionsChanged(object? sender, EventArgs e) =>
+        dispatcher.TryEnqueue(() =>
+        {
+            ApplyFilter();
+            if (SelectedTunnel is not null)
+            {
+                _ = RenderDetailAsync(SelectedTunnel.Tunnel);
+            }
+        });
+
+    private void OnAccountChanged(object? sender, AccountInfo e)
+    {
+        if (e.IsSignedIn)
+        {
+            dispatcher.TryEnqueue(() => _ = RefreshCommand.ExecuteAsync(null));
+        }
+    }
+}

@@ -1,0 +1,26 @@
+using DevTunnelUi.Core.Abstractions;
+using DevTunnelUi.Core.Auth;
+using DevTunnelUi.Core.Diagnostics;
+using DevTunnelUi.Core.Management;
+using DevTunnelUi.Core.Sessions;
+using DevTunnelUi.Core.Settings;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace DevTunnelUi.Core;
+
+public static class ServiceCollectionExtensions
+{
+    public static IServiceCollection AddDevTunnelCore(this IServiceCollection services)
+    {
+        services.AddSingleton<TraceSourceRingBuffer>();
+        services.AddSingleton<TokenCachePathResolver>();
+        services.AddSingleton<IAppSettingsStore, JsonAppSettingsStore>();
+        services.AddSingleton<IWindowHandleProvider, NullWindowHandleProvider>();
+        services.AddSingleton<IDevTunnelAuthService, DevTunnelAuthService>();
+        services.AddSingleton<ITunnelManagementClientFactory, TunnelManagementClientFactory>();
+        services.AddSingleton<IDevTunnelManagementService, DevTunnelManagementService>();
+        services.AddSingleton<ITunnelConnectionFactory, TunnelConnectionFactory>();
+        services.AddSingleton<ITunnelSessionManager, TunnelSessionManager>();
+        return services;
+    }
+}

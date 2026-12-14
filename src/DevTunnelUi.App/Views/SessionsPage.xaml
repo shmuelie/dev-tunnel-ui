@@ -1,0 +1,114 @@
+<Page
+    x:Class="DevTunnelUi.App.Views.SessionsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:conv="using:DevTunnelUi.App.Converters"
+    xmlns:vm="using:DevTunnelUi.ViewModels">
+
+    <Grid RowSpacing="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0">
+            <StackPanel Spacing="2">
+                <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="Active Sessions" />
+                <TextBlock
+                    Style="{StaticResource SubtleLabelStyle}"
+                    Text="In-process Dev Tunnel hosts and client connections keep running while minimized to the system tray." />
+            </StackPanel>
+
+            <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center" Orientation="Horizontal" Spacing="8">
+                <Button Command="{x:Bind ViewModel.QuickHostCommand}" Content="Quick Host..." Style="{StaticResource AccentButtonStyle}" />
+                <Button Command="{x:Bind ViewModel.ConnectCommand}" Content="Connect to Tunnel..." />
+                <Button Command="{x:Bind ViewModel.StopAllCommand}" Content="Stop All" />
+            </StackPanel>
+        </Grid>
+
+        <Grid Grid.Row="1">
+            <TextBlock
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Text="No active hosted or connected sessions. Use Quick Host, Connect, or start hosting from the Tunnels page."
+                Visibility="{x:Bind conv:XamlBind.Collapsed(ViewModel.HasSessions), Mode=OneWay}" />
+
+            <ScrollViewer Visibility="{x:Bind conv:XamlBind.Visible(ViewModel.HasSessions), Mode=OneWay}">
+                <ItemsRepeater ItemsSource="{x:Bind ViewModel.Sessions}">
+                    <ItemsRepeater.Layout>
+                        <StackLayout Spacing="12" />
+                    </ItemsRepeater.Layout>
+                    <ItemsRepeater.ItemTemplate>
+                        <DataTemplate x:DataType="vm:SessionItemViewModel">
+                            <Border Style="{StaticResource CardBorderStyle}">
+                                <StackPanel Spacing="8">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <StackPanel Spacing="2">
+                                            <TextBlock FontSize="16" FontWeight="SemiBold" Text="{x:Bind Header, Mode=OneWay}" />
+                                            <TextBlock Style="{StaticResource SubtleLabelStyle}" Text="{x:Bind MetaLine, Mode=OneWay}" />
+                                        </StackPanel>
+
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Orientation="Horizontal" Spacing="8">
+                                            <Button
+                                                Command="{x:Bind RefreshPortsCommand}"
+                                                Content="Refresh Ports"
+                                                Visibility="{x:Bind conv:XamlBind.Visible(IsHost), Mode=OneWay}" />
+                                            <Button
+                                                Command="{x:Bind StopCommand}"
+                                                Content="{x:Bind StopButtonText, Mode=OneWay}" />
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <InfoBar
+                                        IsClosable="False"
+                                        IsOpen="{x:Bind HasError, Mode=OneWay}"
+                                        Message="{x:Bind ErrorMessage, Mode=OneWay}"
+                                        Severity="Warning"
+                                        Visibility="{x:Bind conv:XamlBind.Visible(HasError), Mode=OneWay}" />
+
+                                    <ItemsRepeater
+                                        ItemsSource="{x:Bind ForwardedPorts}"
+                                        Visibility="{x:Bind conv:XamlBind.Visible(HasPorts), Mode=OneWay}">
+                                        <ItemsRepeater.Layout>
+                                            <StackLayout Spacing="4" />
+                                        </ItemsRepeater.Layout>
+                                        <ItemsRepeater.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:ForwardedPortItemViewModel">
+                                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                                    <TextBlock
+                                                        VerticalAlignment="Center"
+                                                        IsTextSelectionEnabled="True"
+                                                        Text="{x:Bind Label, Mode=OneWay}" />
+                                                    <Button Command="{x:Bind CopyCommand}" Content="Copy" />
+                                                    <Button
+                                                        Command="{x:Bind OpenCommand}"
+                                                        Content="Open"
+                                                        Visibility="{x:Bind conv:XamlBind.Visible(CanOpenInBrowser), Mode=OneWay}" />
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ItemsRepeater.ItemTemplate>
+                                    </ItemsRepeater>
+
+                                    <TextBlock
+                                        FontFamily="Consolas"
+                                        FontSize="11"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        IsTextSelectionEnabled="True"
+                                        Text="{x:Bind RecentEventsText, Mode=OneWay}"
+                                        TextWrapping="Wrap"
+                                        Visibility="{x:Bind conv:XamlBind.Visible(HasRecentEvents), Mode=OneWay}" />
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsRepeater.ItemTemplate>
+                </ItemsRepeater>
+            </ScrollViewer>
+        </Grid>
+    </Grid>
+</Page>
