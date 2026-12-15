@@ -18,6 +18,7 @@
             x:Name="GlobalInfoBar"
             Grid.Row="0"
             Margin="12,8,12,0"
+            AutomationProperties.LiveSetting="Assertive"
             IsClosable="True"
             IsOpen="{x:Bind ViewModel.IsBannerOpen, Mode=TwoWay}"
             Title="{x:Bind ViewModel.BannerTitle, Mode=OneWay}"
@@ -27,6 +28,7 @@
         <NavigationView
             x:Name="NavView"
             Grid.Row="1"
+            AutomationProperties.Name="Main navigation"
             IsBackButtonVisible="Collapsed"
             IsSettingsVisible="False"
             OpenPaneLength="220"
@@ -35,15 +37,19 @@
             <NavigationView.PaneHeader>
                 <StackPanel Margin="12,8,12,8" Spacing="4">
                     <TextBlock
+                        x:Uid="AppTitle"
                         FontSize="16"
                         FontWeight="SemiBold"
                         Text="DevTunnel UI" />
                     <TextBlock
+                        AutomationProperties.Name="Signed-in account status"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                         FontSize="12"
                         Text="{x:Bind ViewModel.AccountStatusText, Mode=OneWay}"
                         TextTrimming="CharacterEllipsis" />
                     <TextBlock
+                        AutomationProperties.LiveSetting="Polite"
+                        AutomationProperties.Name="Active tunnel sessions summary"
                         Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
                         FontSize="11"
                         Text="{x:Bind ViewModel.SessionBadgeText, Mode=OneWay}" />
@@ -51,22 +57,22 @@
             </NavigationView.PaneHeader>
 
             <NavigationView.MenuItems>
-                <NavigationViewItem Content="Tunnels" Tag="tunnels">
+                <NavigationViewItem x:Uid="NavTunnels" Content="Tunnels" Tag="tunnels">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE774;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem Content="Active Sessions" Tag="sessions">
+                <NavigationViewItem x:Uid="NavSessions" Content="Active Sessions" Tag="sessions">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE839;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem Content="Account" Tag="account">
+                <NavigationViewItem x:Uid="NavAccount" Content="Account" Tag="account">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE77B;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem Content="Quotas &amp; Logs" Tag="diagnostics">
+                <NavigationViewItem x:Uid="NavDiagnostics" Content="Quotas &amp; Logs" Tag="diagnostics">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE9D9;" />
                     </NavigationViewItem.Icon>
@@ -74,7 +80,7 @@
             </NavigationView.MenuItems>
 
             <NavigationView.FooterMenuItems>
-                <NavigationViewItem Content="Settings" Tag="settings">
+                <NavigationViewItem x:Uid="NavSettings" Content="Settings" Tag="settings">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE713;" />
                     </NavigationViewItem.Icon>

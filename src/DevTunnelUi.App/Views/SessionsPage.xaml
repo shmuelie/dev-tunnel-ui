@@ -13,8 +13,13 @@
 
         <Grid Grid.Row="0">
             <StackPanel Spacing="2">
-                <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="Active Sessions" />
                 <TextBlock
+                    x:Uid="SessionsHeader"
+                    AutomationProperties.HeadingLevel="Level1"
+                    Style="{StaticResource SectionHeaderStyle}"
+                    Text="Active Sessions" />
+                <TextBlock
+                    x:Uid="SessionsSubtitle"
                     Style="{StaticResource SubtleLabelStyle}"
                     Text="In-process Dev Tunnel hosts and client connections keep running while minimized to the system tray." />
             </StackPanel>
@@ -28,6 +33,7 @@
 
         <Grid Grid.Row="1">
             <TextBlock
+                x:Uid="SessionsEmpty"
                 HorizontalAlignment="Center"
                 VerticalAlignment="Center"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -66,6 +72,7 @@
                                     </Grid>
 
                                     <InfoBar
+                                        AutomationProperties.LiveSetting="Polite"
                                         IsClosable="False"
                                         IsOpen="{x:Bind HasError, Mode=OneWay}"
                                         Message="{x:Bind ErrorMessage, Mode=OneWay}"

@@ -13,10 +13,18 @@
         </Grid.RowDefinitions>
 
         <Grid Grid.Row="0">
-            <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="Quotas, Clusters &amp; Diagnostics" />
+            <TextBlock
+                x:Uid="DiagnosticsHeader"
+                AutomationProperties.HeadingLevel="Level1"
+                Style="{StaticResource SectionHeaderStyle}"
+                Text="Quotas, Clusters &amp; Diagnostics" />
             <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Spacing="8">
                 <Button Command="{x:Bind ViewModel.RefreshCommand}" Content="Refresh Quotas &amp; Clusters" />
-                <ProgressRing Width="20" Height="20" IsActive="{x:Bind ViewModel.IsBusy, Mode=OneWay}" />
+                <ProgressRing
+                    Width="20"
+                    Height="20"
+                    AutomationProperties.Name="Refreshing quotas and clusters"
+                    IsActive="{x:Bind ViewModel.IsBusy, Mode=OneWay}" />
             </StackPanel>
         </Grid>
 
@@ -30,7 +38,11 @@
             <Border Grid.Column="0" Style="{StaticResource CardBorderStyle}" MaxHeight="240">
                 <ScrollViewer>
                     <StackPanel Spacing="8">
-                        <TextBlock FontSize="15" FontWeight="SemiBold" Text="User Quotas &amp; Rate Limits" />
+                        <TextBlock
+                            AutomationProperties.HeadingLevel="Level2"
+                            FontSize="15"
+                            FontWeight="SemiBold"
+                            Text="User Quotas &amp; Rate Limits" />
                         <TextBlock
                             Style="{StaticResource SubtleLabelStyle}"
                             Text="{x:Bind ViewModel.QuotasEmptyText, Mode=OneWay}"
@@ -44,6 +56,7 @@
                                     <StackPanel Spacing="2">
                                         <TextBlock FontSize="12" Text="{x:Bind Label, Mode=OneWay}" />
                                         <ProgressBar
+                                            AutomationProperties.Name="{x:Bind Label, Mode=OneWay}"
                                             Maximum="100"
                                             Visibility="{x:Bind conv:XamlBind.Visible(HasHardLimit), Mode=OneWay}"
                                             Value="{x:Bind PercentUsed, Mode=OneWay}" />
@@ -58,7 +71,11 @@
             <Border Grid.Column="1" Style="{StaticResource CardBorderStyle}" MaxHeight="240">
                 <ScrollViewer>
                     <StackPanel Spacing="8">
-                        <TextBlock FontSize="15" FontWeight="SemiBold" Text="Service Clusters" />
+                        <TextBlock
+                            AutomationProperties.HeadingLevel="Level2"
+                            FontSize="15"
+                            FontWeight="SemiBold"
+                            Text="Service Clusters" />
                         <TextBlock Style="{StaticResource SubtleLabelStyle}" Text="{x:Bind ViewModel.RecommendedClusterText, Mode=OneWay}" />
                         <ItemsRepeater ItemsSource="{x:Bind ViewModel.Clusters}">
                             <ItemsRepeater.Layout>
@@ -84,10 +101,16 @@
                 </Grid.RowDefinitions>
 
                 <Grid Grid.Row="0">
-                    <TextBlock VerticalAlignment="Center" FontSize="15" FontWeight="SemiBold" Text="Live SDK Trace Log" />
+                    <TextBlock
+                        VerticalAlignment="Center"
+                        AutomationProperties.HeadingLevel="Level2"
+                        FontSize="15"
+                        FontWeight="SemiBold"
+                        Text="Live SDK Trace Log" />
                     <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Spacing="8">
                         <ComboBox
                             Width="150"
+                            AutomationProperties.Name="Filter trace log severity"
                             ItemsSource="{x:Bind ViewModel.LevelChoices}"
                             SelectedIndex="{x:Bind ViewModel.SelectedLevelIndex, Mode=TwoWay}" />
                         <Button Command="{x:Bind ViewModel.CopyLogsCommand}" Content="Copy Logs" />

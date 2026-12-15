@@ -96,6 +96,11 @@ public partial class App : Application
             trace.Log(TraceEventType.Warning, "App", $"Error during session cleanup: {ex.Message}");
         }
 
+        if (mainWindow is not null)
+        {
+            await mainWindow.SaveWindowBoundsAsync();
+        }
+
         Services.GetRequiredService<MainWindowViewModel>().Dispose();
         trayController?.Dispose();
         Services.GetRequiredService<ToastNotificationService>().Dispose();

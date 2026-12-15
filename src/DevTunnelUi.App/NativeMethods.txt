@@ -1,1 +1,4 @@
+EnumDisplayMonitors
+GetMonitorInfo
+MONITORINFOF_PRIMARY
 SetForegroundWindow

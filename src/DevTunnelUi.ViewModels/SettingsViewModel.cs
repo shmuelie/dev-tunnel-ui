@@ -58,7 +58,12 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public IReadOnlyList<string> ProtocolChoices { get; } = ["auto", "http", "https", "ssh"];
 
+    public IReadOnlyList<string> ThemeChoices { get; } = ["System default", "Light", "Dark"];
+
     public ObservableCollection<PinnedTunnelItemViewModel> PinnedTunnels { get; } = [];
+
+    [ObservableProperty]
+    public partial int SelectedThemeIndex { get; set; }
 
     [ObservableProperty]
     public partial bool StartWithWindows { get; set; }
@@ -100,6 +105,12 @@ public sealed partial class SettingsViewModel : ObservableObject
         try
         {
             AppSettings s = settingsStore.Current;
+            SelectedThemeIndex = s.Theme switch
+            {
+                AppThemePreference.Light => 1,
+                AppThemePreference.Dark => 2,
+                _ => 0,
+            };
             StartMinimizedToTray = s.StartMinimizedToTray;
             MinimizeToTrayOnClose = s.MinimizeToTrayOnClose;
             EnableToastNotifications = s.EnableToastNotifications;
@@ -180,6 +191,14 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
     }
 
+    partial void OnSelectedThemeIndexChanged(int value)
+    {
+        if (!isLoading && value >= 0 && value < ThemeChoices.Count)
+        {
+            _ = RunSettingOperationAsync(PersistTogglesAsync, "Failed to save theme preference");
+        }
+    }
+
     partial void OnSelectedProtocolIndexChanged(int value)
     {
         if (!isLoading && value >= 0 && value < ProtocolChoices.Count)
@@ -224,8 +243,16 @@ public sealed partial class SettingsViewModel : ObservableObject
             ? ProtocolChoices[SelectedProtocolIndex]
             : "auto";
 
+        AppThemePreference theme = SelectedThemeIndex switch
+        {
+            1 => AppThemePreference.Light,
+            2 => AppThemePreference.Dark,
+            _ => AppThemePreference.System,
+        };
+
         AppSettings next = settingsStore.Current with
         {
+            Theme = theme,
             StartMinimizedToTray = StartMinimizedToTray,
             MinimizeToTrayOnClose = MinimizeToTrayOnClose,
             EnableToastNotifications = EnableToastNotifications,

@@ -1,5 +1,7 @@
 using DevTunnelUi.ViewModels.Dialogs;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 
 namespace DevTunnelUi.App.Dialogs;
@@ -22,6 +24,7 @@ public sealed partial class QuickHostDialog : ContentDialog
             IsOpen = false,
             Visibility = Visibility.Collapsed,
         };
+        AutomationProperties.SetLiveSetting(validationBar, AutomationLiveSetting.Assertive);
 
         TextBox portsBox = new()
         {

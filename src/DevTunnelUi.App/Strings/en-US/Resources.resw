@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="AppTitle.Text" xml:space="preserve">
+    <value>DevTunnel UI</value>
+  </data>
+  <data name="NavTunnels.Content" xml:space="preserve">
+    <value>Tunnels</value>
+  </data>
+  <data name="NavSessions.Content" xml:space="preserve">
+    <value>Active Sessions</value>
+  </data>
+  <data name="NavAccount.Content" xml:space="preserve">
+    <value>Account</value>
+  </data>
+  <data name="NavDiagnostics.Content" xml:space="preserve">
+    <value>Quotas &amp; Logs</value>
+  </data>
+  <data name="NavSettings.Content" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="SettingsHeader.Text" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="SettingsAppearanceHeader.Text" xml:space="preserve">
+    <value>Appearance</value>
+  </data>
+  <data name="SettingsThemeCombo.Header" xml:space="preserve">
+    <value>App theme</value>
+  </data>
+  <data name="SettingsTrayStartupHeader.Text" xml:space="preserve">
+    <value>System Tray &amp; Startup</value>
+  </data>
+  <data name="SettingsStartWithWindows.Header" xml:space="preserve">
+    <value>Start DevTunnel UI when I sign in to Windows</value>
+  </data>
+  <data name="SettingsStartMinimized.Header" xml:space="preserve">
+    <value>Start minimized to system tray</value>
+  </data>
+  <data name="SettingsMinimizeOnClose.Header" xml:space="preserve">
+    <value>Hide to system tray when closing main window</value>
+  </data>
+  <data name="SettingsToastNotifications.Header" xml:space="preserve">
+    <value>Show Windows toast notifications for tunnel events</value>
+  </data>
+  <data name="SettingsHostingAuthHeader.Text" xml:space="preserve">
+    <value>Hosting &amp; Token Cache</value>
+  </data>
+  <data name="SettingsAutoReconnect.Header" xml:space="preserve">
+    <value>Automatically reconnect hosted and client tunnels after network drops</value>
+  </data>
+  <data name="SettingsShareCliCache.Header" xml:space="preserve">
+    <value>Share DPAPI token cache with devtunnel.exe CLI (%USERPROFILE%\AppData\Local\DevTunnels)</value>
+  </data>
+  <data name="SettingsDefaultProtocol.Header" xml:space="preserve">
+    <value>Default port protocol</value>
+  </data>
+  <data name="SettingsPinnedHeader.Text" xml:space="preserve">
+    <value>Pinned Quick-Host Tunnels (Tray Menu)</value>
+  </data>
+  <data name="SettingsNoPinned.Text" xml:space="preserve">
+    <value>No pinned tunnels. Pin any tunnel from the Tunnels page to launch it from the tray menu.</value>
+  </data>
+  <data name="SettingsAboutHeader.Text" xml:space="preserve">
+    <value>About DevTunnel UI</value>
+  </data>
+  <data name="TunnelsFilterBox.PlaceholderText" xml:space="preserve">
+    <value>Filter by name, ID, cluster, label...</value>
+  </data>
+  <data name="TunnelsOwnedOnly.Content" xml:space="preserve">
+    <value>Owned only</value>
+  </data>
+  <data name="TunnelsRefreshButton.Content" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="TunnelsQuickHostButton.Content" xml:space="preserve">
+    <value>Quick Host...</value>
+  </data>
+  <data name="TunnelsConnectButton.Content" xml:space="preserve">
+    <value>Connect...</value>
+  </data>
+  <data name="TunnelsCreateButton.Content" xml:space="preserve">
+    <value>Create Tunnel</value>
+  </data>
+  <data name="TunnelsSelectPrompt.Text" xml:space="preserve">
+    <value>Select a tunnel to inspect ports, access control, and hosting actions.</value>
+  </data>
+  <data name="SessionsHeader.Text" xml:space="preserve">
+    <value>Active Sessions</value>
+  </data>
+  <data name="SessionsSubtitle.Text" xml:space="preserve">
+    <value>In-process Dev Tunnel hosts and client connections keep running while minimized to the system tray.</value>
+  </data>
+  <data name="SessionsEmpty.Text" xml:space="preserve">
+    <value>No active hosted or connected sessions. Use Quick Host, Connect, or start hosting from the Tunnels page.</value>
+  </data>
+  <data name="AccountHeader.Text" xml:space="preserve">
+    <value>Account &amp; Environment</value>
+  </data>
+  <data name="DiagnosticsHeader.Text" xml:space="preserve">
+    <value>Quotas, Clusters &amp; Diagnostics</value>
+  </data>
+</root>
