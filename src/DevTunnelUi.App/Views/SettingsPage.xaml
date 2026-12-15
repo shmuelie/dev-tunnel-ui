@@ -7,24 +7,58 @@
 
     <ScrollViewer>
         <StackPanel MaxWidth="760" HorizontalAlignment="Left" Spacing="16">
-            <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="Settings" />
+            <TextBlock
+                x:Uid="SettingsHeader"
+                AutomationProperties.HeadingLevel="Level1"
+                Style="{StaticResource SectionHeaderStyle}"
+                Text="Settings" />
+
+            <!-- Appearance -->
+            <Border Style="{StaticResource CardBorderStyle}">
+                <StackPanel Spacing="12">
+                    <TextBlock
+                        x:Uid="SettingsAppearanceHeader"
+                        AutomationProperties.HeadingLevel="Level2"
+                        FontSize="15"
+                        FontWeight="SemiBold"
+                        Text="Appearance" />
+                    <ComboBox
+                        x:Uid="SettingsThemeCombo"
+                        Width="220"
+                        Header="App theme"
+                        ItemsSource="{x:Bind ViewModel.ThemeChoices}"
+                        SelectedIndex="{x:Bind ViewModel.SelectedThemeIndex, Mode=TwoWay}" />
+                </StackPanel>
+            </Border>
 
             <!-- Tray & Startup -->
             <Border Style="{StaticResource CardBorderStyle}">
                 <StackPanel Spacing="12">
-                    <TextBlock FontSize="15" FontWeight="SemiBold" Text="System Tray &amp; Startup" />
+                    <TextBlock
+                        x:Uid="SettingsTrayStartupHeader"
+                        AutomationProperties.HeadingLevel="Level2"
+                        FontSize="15"
+                        FontWeight="SemiBold"
+                        Text="System Tray &amp; Startup" />
                     <ToggleSwitch
+                        x:Uid="SettingsStartWithWindows"
                         Header="Start DevTunnel UI when I sign in to Windows"
                         IsEnabled="{x:Bind ViewModel.IsStartupSupported, Mode=OneWay}"
                         IsOn="{x:Bind ViewModel.StartWithWindows, Mode=TwoWay}" />
-                    <TextBlock Style="{StaticResource SubtleLabelStyle}" Text="{x:Bind ViewModel.StartupStatusText, Mode=OneWay}" />
+                    <TextBlock
+                        AutomationProperties.LiveSetting="Polite"
+                        Style="{StaticResource SubtleLabelStyle}"
+                        Text="{x:Bind ViewModel.StartupStatusText, Mode=OneWay}" />
                     <ToggleSwitch
+                        x:Uid="SettingsStartMinimized"
                         Header="Start minimized to system tray"
                         IsOn="{x:Bind ViewModel.StartMinimizedToTray, Mode=TwoWay}" />
                     <ToggleSwitch
+                        x:Uid="SettingsMinimizeOnClose"
                         Header="Hide to system tray when closing main window"
                         IsOn="{x:Bind ViewModel.MinimizeToTrayOnClose, Mode=TwoWay}" />
                     <ToggleSwitch
+                        x:Uid="SettingsToastNotifications"
                         Header="Show Windows toast notifications for tunnel events"
                         IsOn="{x:Bind ViewModel.EnableToastNotifications, Mode=TwoWay}" />
                 </StackPanel>
@@ -33,14 +67,22 @@
             <!-- Hosting & Auth -->
             <Border Style="{StaticResource CardBorderStyle}">
                 <StackPanel Spacing="12">
-                    <TextBlock FontSize="15" FontWeight="SemiBold" Text="Hosting &amp; Token Cache" />
+                    <TextBlock
+                        x:Uid="SettingsHostingAuthHeader"
+                        AutomationProperties.HeadingLevel="Level2"
+                        FontSize="15"
+                        FontWeight="SemiBold"
+                        Text="Hosting &amp; Token Cache" />
                     <ToggleSwitch
+                        x:Uid="SettingsAutoReconnect"
                         Header="Automatically reconnect hosted and client tunnels after network drops"
                         IsOn="{x:Bind ViewModel.AutoReconnect, Mode=TwoWay}" />
                     <ToggleSwitch
+                        x:Uid="SettingsShareCliCache"
                         Header="Share DPAPI token cache with devtunnel.exe CLI (%USERPROFILE%\AppData\Local\DevTunnels)"
                         IsOn="{x:Bind ViewModel.ShareCliTokenCache, Mode=TwoWay}" />
                     <ComboBox
+                        x:Uid="SettingsDefaultProtocol"
                         Width="200"
                         Header="Default port protocol"
                         ItemsSource="{x:Bind ViewModel.ProtocolChoices}"
@@ -51,8 +93,14 @@
             <!-- Pinned Quick-Host Tunnels -->
             <Border Style="{StaticResource CardBorderStyle}">
                 <StackPanel Spacing="8">
-                    <TextBlock FontSize="15" FontWeight="SemiBold" Text="Pinned Quick-Host Tunnels (Tray Menu)" />
                     <TextBlock
+                        x:Uid="SettingsPinnedHeader"
+                        AutomationProperties.HeadingLevel="Level2"
+                        FontSize="15"
+                        FontWeight="SemiBold"
+                        Text="Pinned Quick-Host Tunnels (Tray Menu)" />
+                    <TextBlock
+                        x:Uid="SettingsNoPinned"
                         Style="{StaticResource SubtleLabelStyle}"
                         Text="No pinned tunnels. Pin any tunnel from the Tunnels page to launch it from the tray menu."
                         Visibility="{x:Bind conv:XamlBind.Collapsed(ViewModel.HasPinnedTunnels), Mode=OneWay}" />
@@ -72,6 +120,7 @@
                                         Text="{x:Bind Label, Mode=OneWay}" />
                                     <Button
                                         Grid.Column="1"
+                                        AutomationProperties.Name="{x:Bind Label, Mode=OneWay}"
                                         Command="{x:Bind UnpinCommand}"
                                         Content="Unpin" />
                                 </Grid>
@@ -84,7 +133,12 @@
             <!-- About -->
             <Border Style="{StaticResource CardBorderStyle}">
                 <StackPanel Spacing="4">
-                    <TextBlock FontSize="15" FontWeight="SemiBold" Text="About DevTunnel UI" />
+                    <TextBlock
+                        x:Uid="SettingsAboutHeader"
+                        AutomationProperties.HeadingLevel="Level2"
+                        FontSize="15"
+                        FontWeight="SemiBold"
+                        Text="About DevTunnel UI" />
                     <TextBlock Style="{StaticResource SubtleLabelStyle}" Text="Powered directly by official Microsoft.DevTunnels NuGet SDK (Contracts / Management / Connections 1.3.85)." />
                     <TextBlock
                         Style="{StaticResource SubtleLabelStyle}"
