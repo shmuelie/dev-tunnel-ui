@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using DevTunnelUi.App.Services;
 using DevTunnelUi.App.Views;
 using DevTunnelUi.Core.Settings;
@@ -8,6 +7,8 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Windows.Graphics;
+using Windows.Win32;
+using Windows.Win32.Foundation;
 
 namespace DevTunnelUi.App;
 
@@ -34,7 +35,7 @@ public sealed partial class MainWindow : Window
         appWindow = AppWindow.GetFromWindowId(windowId);
         appWindow.Resize(new SizeInt32(1240, 800));
         appWindow.Closing += AppWindow_Closing;
-        ApplyWindowIcon(windowHandle);
+        ApplyWindowIcon();
 
         ViewModel.NavigationRequested += (_, tag) => NavigateTo(tag);
         NavigateTo(ViewModel.SelectedNavTag);
@@ -58,7 +59,7 @@ public sealed partial class MainWindow : Window
         }
 
         Activate();
-        SetForegroundWindow(windowHandle);
+        PInvoke.SetForegroundWindow(new HWND(windowHandle));
 
         if (!string.IsNullOrWhiteSpace(navigateTag))
         {
@@ -121,27 +122,12 @@ public sealed partial class MainWindow : Window
         _ = App.CurrentApp?.QuitApplicationAsync();
     }
 
-    private void ApplyWindowIcon(nint hwnd)
+    private void ApplyWindowIcon()
     {
-        string? exePath = Environment.ProcessPath;
-        if (string.IsNullOrEmpty(exePath))
+        string iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "app.ico");
+        if (File.Exists(iconPath))
         {
-            return;
+            appWindow.SetIcon(iconPath);
         }
-
-        if (ExtractIconEx(exePath, 0, out nint largeIcon, nint.Zero, 1) <= 0 || largeIcon == 0)
-        {
-            return;
-        }
-
-        IconId iconId = Win32Interop.GetIconIdFromIcon(largeIcon);
-        appWindow.SetIcon(iconId);
     }
-
-    [LibraryImport("shell32.dll", EntryPoint = "ExtractIconExW", StringMarshalling = StringMarshalling.Utf16)]
-    private static partial int ExtractIconEx(string file, int iconIndex, out nint largeIcon, nint smallIcon, uint iconCount);
-
-    [LibraryImport("user32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool SetForegroundWindow(nint hWnd);
 }

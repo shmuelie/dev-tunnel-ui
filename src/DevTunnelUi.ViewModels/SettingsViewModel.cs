@@ -136,7 +136,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         if (!isLoading)
         {
-            _ = ApplyStartupTaskAsync(value);
+            _ = RunSettingOperationAsync(() => ApplyStartupTaskAsync(value), "Failed to update Windows startup setting");
         }
     }
 
@@ -144,7 +144,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         if (!isLoading)
         {
-            _ = PersistTogglesAsync();
+            _ = RunSettingOperationAsync(PersistTogglesAsync, "Failed to save settings");
         }
     }
 
@@ -152,7 +152,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         if (!isLoading)
         {
-            _ = PersistTogglesAsync();
+            _ = RunSettingOperationAsync(PersistTogglesAsync, "Failed to save settings");
         }
     }
 
@@ -160,7 +160,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         if (!isLoading)
         {
-            _ = PersistTogglesAsync();
+            _ = RunSettingOperationAsync(PersistTogglesAsync, "Failed to save settings");
         }
     }
 
@@ -168,7 +168,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         if (!isLoading)
         {
-            _ = PersistTogglesAsync();
+            _ = RunSettingOperationAsync(PersistTogglesAsync, "Failed to save settings");
         }
     }
 
@@ -176,7 +176,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         if (!isLoading)
         {
-            _ = ApplyShareCliCacheAsync(value);
+            _ = RunSettingOperationAsync(() => ApplyShareCliCacheAsync(value), "Failed to update token cache setting");
         }
     }
 
@@ -184,7 +184,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         if (!isLoading && value >= 0 && value < ProtocolChoices.Count)
         {
-            _ = PersistTogglesAsync();
+            _ = RunSettingOperationAsync(PersistTogglesAsync, "Failed to save settings");
         }
     }
 
@@ -236,15 +236,28 @@ public sealed partial class SettingsViewModel : ObservableObject
         await settingsStore.SaveAsync(next);
     }
 
-    private async Task UnpinTunnelAsync(PinnedTunnelItemViewModel item)
-    {
-        List<PinnedTunnelEntry> next = settingsStore.Current.PinnedTunnels
-            .Where(p => !(string.Equals(p.TunnelId, item.Entry.TunnelId, StringComparison.OrdinalIgnoreCase)
-                          && string.Equals(p.ClusterId, item.Entry.ClusterId, StringComparison.OrdinalIgnoreCase)))
-            .ToList();
+    private Task UnpinTunnelAsync(PinnedTunnelItemViewModel item) =>
+        RunSettingOperationAsync(async () =>
+        {
+            List<PinnedTunnelEntry> next = settingsStore.Current.PinnedTunnels
+                .Where(p => !(string.Equals(p.TunnelId, item.Entry.TunnelId, StringComparison.OrdinalIgnoreCase)
+                              && string.Equals(p.ClusterId, item.Entry.ClusterId, StringComparison.OrdinalIgnoreCase)))
+                .ToList();
 
-        await settingsStore.SaveAsync(settingsStore.Current with { PinnedTunnels = next });
-        SyncPinnedTunnels(next);
+            await settingsStore.SaveAsync(settingsStore.Current with { PinnedTunnels = next });
+            SyncPinnedTunnels(next);
+        }, "Failed to unpin tunnel");
+
+    private async Task RunSettingOperationAsync(Func<Task> operation, string failureTitle)
+    {
+        try
+        {
+            await operation();
+        }
+        catch (Exception ex)
+        {
+            messenger.Send(new BannerMessage(failureTitle, ex.Message, BannerSeverity.Error));
+        }
     }
 
     private void SyncPinnedTunnels(IReadOnlyList<PinnedTunnelEntry> pinned)
