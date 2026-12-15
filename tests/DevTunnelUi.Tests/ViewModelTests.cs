@@ -257,4 +257,63 @@ public sealed class ViewModelTests
         await vm.ApplyShareCliCacheAsync(false);
         Assert.False(auth.ShareCliTokenCache);
     }
+
+    [Fact]
+    public async Task SettingsViewModel_SurfacesAsyncErrorsViaErrorBanner()
+    {
+        WeakReferenceMessenger messenger = new();
+        TaskCompletionSource<BannerMessage> bannerTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        object recipient = new();
+        messenger.Register<BannerMessage>(recipient, (_, msg) => bannerTcs.TrySetResult(msg));
+
+        ThrowingSettingsStore failingStore = new();
+        FakeAuthService auth = new();
+        FakeStartupTaskService startup = new();
+        SettingsViewModel vm = new(failingStore, auth, startup, messenger);
+
+        await vm.LoadCommand.ExecuteAsync(null);
+        vm.AutoReconnect = false;
+
+        BannerMessage banner = await bannerTcs.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        Assert.Equal(BannerSeverity.Error, banner.Severity);
+        Assert.Contains("disk full", banner.Message);
+
+        // Startup failure path
+        TaskCompletionSource<BannerMessage> startupBannerTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        messenger.UnregisterAll(recipient);
+        messenger.Register<BannerMessage>(recipient, (_, msg) => startupBannerTcs.TrySetResult(msg));
+
+        ThrowingStartupTaskService failingStartup = new();
+        SettingsViewModel vm2 = new(new InMemorySettingsStore(), auth, failingStartup, messenger);
+        await vm2.LoadCommand.ExecuteAsync(null);
+        vm2.StartWithWindows = true;
+
+        BannerMessage startupBanner = await startupBannerTcs.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        Assert.Equal(BannerSeverity.Error, startupBanner.Severity);
+        Assert.Contains("startup denied", startupBanner.Message);
+    }
+
+    private sealed class ThrowingSettingsStore : IAppSettingsStore
+    {
+        public string FilePath => "memory://failing-settings.json";
+        public AppSettings Current { get; private set; } = new();
+        public event EventHandler<AppSettings>? SettingsChanged;
+
+        public Task<AppSettings> LoadAsync(CancellationToken cancellationToken = default) => Task.FromResult(Current);
+
+        public Task SaveAsync(AppSettings settings, CancellationToken cancellationToken = default)
+        {
+            _ = SettingsChanged;
+            return Task.FromException(new IOException("disk full"));
+        }
+    }
+
+    private sealed class ThrowingStartupTaskService : IStartupTaskService
+    {
+        public Task<StartupTaskStatusInfo> GetStatusAsync() =>
+            Task.FromResult(new StartupTaskStatusInfo(true, false, "Disabled"));
+
+        public Task<StartupTaskStatusInfo> SetEnabledAsync(bool enable) =>
+            Task.FromException<StartupTaskStatusInfo>(new InvalidOperationException("startup denied"));
+    }
 }

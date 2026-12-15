@@ -1,11 +1,13 @@
 using System.Diagnostics;
 using System.Drawing;
 using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Messaging;
 using DevTunnelUi.Core.Abstractions;
 using DevTunnelUi.Core.Diagnostics;
 using DevTunnelUi.Core.Models;
 using DevTunnelUi.Core.Sessions;
 using DevTunnelUi.Core.Settings;
+using DevTunnelUi.ViewModels.Messages;
 using H.NotifyIcon;
 using Microsoft.DevTunnels.Contracts;
 using Microsoft.UI.Dispatching;
@@ -19,6 +21,8 @@ public sealed class TrayIconController : IDisposable
     private readonly ITunnelSessionManager sessionManager;
     private readonly IAppSettingsStore settingsStore;
     private readonly TraceSourceRingBuffer traceBuffer;
+    private readonly ToastNotificationService toastService;
+    private readonly IMessenger messenger;
 
     private DispatcherQueue? dispatcher;
     private Action<string?>? showDashboard;
@@ -32,12 +36,16 @@ public sealed class TrayIconController : IDisposable
         IDevTunnelAuthService authService,
         ITunnelSessionManager sessionManager,
         IAppSettingsStore settingsStore,
-        TraceSourceRingBuffer traceBuffer)
+        TraceSourceRingBuffer traceBuffer,
+        ToastNotificationService toastService,
+        IMessenger messenger)
     {
         this.authService = authService;
         this.sessionManager = sessionManager;
         this.settingsStore = settingsStore;
         this.traceBuffer = traceBuffer;
+        this.toastService = toastService;
+        this.messenger = messenger;
     }
 
     public void Initialize(
@@ -157,7 +165,7 @@ public sealed class TrayIconController : IDisposable
                 }
 
                 string key = host.SessionKey;
-                tunnelSub.Items.Add(CreateMenuItem("Stop Hosting", () => _ = sessionManager.StopSessionAsync(key)));
+                tunnelSub.Items.Add(CreateMenuItem("Stop Hosting", () => _ = StopSessionFromTrayAsync(key, host.DisplayName)));
                 hostHeader.Items.Add(tunnelSub);
             }
 
@@ -179,7 +187,7 @@ public sealed class TrayIconController : IDisposable
                 }
 
                 string key = client.SessionKey;
-                tunnelSub.Items.Add(CreateMenuItem("Disconnect", () => _ = sessionManager.StopSessionAsync(key)));
+                tunnelSub.Items.Add(CreateMenuItem("Disconnect", () => _ = StopSessionFromTrayAsync(key, client.DisplayName)));
                 clientHeader.Items.Add(tunnelSub);
             }
 
@@ -213,6 +221,7 @@ public sealed class TrayIconController : IDisposable
 
     private async Task StartPinnedHostAsync(PinnedTunnelEntry entry)
     {
+        string label = entry.DisplayName ?? $"{entry.TunnelId}.{entry.ClusterId}";
         try
         {
             Tunnel stub = new()
@@ -225,7 +234,29 @@ public sealed class TrayIconController : IDisposable
         }
         catch (Exception ex)
         {
-            traceBuffer.Log(TraceEventType.Error, "Tray", $"Quick-host failed for {entry.TunnelId}: {ex.Message}");
+            ReportTrayError("Quick host failed", $"Could not host {label}: {ex.Message}");
+        }
+    }
+
+    private async Task StopSessionFromTrayAsync(string sessionKey, string displayName)
+    {
+        try
+        {
+            await sessionManager.StopSessionAsync(sessionKey);
+        }
+        catch (Exception ex)
+        {
+            ReportTrayError("Stop session failed", $"Could not stop {displayName}: {ex.Message}");
+        }
+    }
+
+    private void ReportTrayError(string title, string message)
+    {
+        traceBuffer.Log(TraceEventType.Error, "Tray", $"{title}: {message}");
+        messenger.Send(new BannerMessage(title, message, BannerSeverity.Error));
+        if (settingsStore.Current.EnableToastNotifications)
+        {
+            toastService.Show(title, message);
         }
     }
 
