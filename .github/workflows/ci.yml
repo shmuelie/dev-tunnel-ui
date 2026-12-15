@@ -7,31 +7,86 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  build-and-test:
+  test:
     runs-on: windows-latest
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup .NET 10
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x'
 
+      - name: Build unit tests
+        shell: pwsh
+        run: dotnet build tests\DevTunnelUi.Tests\DevTunnelUi.Tests.csproj -p:Platform=x64 -c Release
+
       - name: Run unit tests (Core + ViewModels + Dialog Validation)
         shell: pwsh
-        run: dotnet test tests\DevTunnelUi.Tests\DevTunnelUi.Tests.csproj -p:Platform=x64 -c Release
+        run: dotnet test tests\DevTunnelUi.Tests\DevTunnelUi.Tests.csproj --no-build -p:Platform=x64 -c Release --logger "trx;LogFilePrefix=unit-tests" --results-directory TestResults
 
-      - name: Build WinUI 3 Native AOT MSIX (x64)
-        shell: pwsh
-        run: .\packaging\Build-Msix.ps1 -Configuration Release -Platform x64
-
-      - name: Upload x64 MSIX and symbols artifacts
-        uses: actions/upload-artifact@v4
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v7
         with:
-          name: DevTunnelUi-x64-msix
+          name: unit-test-results
+          path: TestResults/unit-tests*.trx
+          if-no-files-found: warn
+          retention-days: 14
+
+  package:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [ x64, arm64 ]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Ensure ARM64 MSVC cross-compile tools
+        if: matrix.platform == 'arm64'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $installer = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vs_installer.exe"
+          $installPath = & $vswhere -latest -products * -requires Microsoft.Component.MSBuild -property installationPath | Select-Object -First 1
+          if (-not $installPath) { throw 'Visual Studio installation not found.' }
+          $hasArm64 = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.ARM64 -property installationPath 2>$null
+          if (-not $hasArm64) {
+            Write-Host 'Installing Microsoft.VisualStudio.Component.VC.Tools.ARM64...'
+            & $installer modify --installPath $installPath --passive --norestart --wait --add Microsoft.VisualStudio.Component.VC.Tools.ARM64
+            if ($LASTEXITCODE -notin @(0, 3010)) {
+              throw "Visual Studio Installer failed with exit code $LASTEXITCODE."
+            }
+          }
+
+      - name: Build WinUI 3 Native AOT MSIX (${{ matrix.platform }})
+        shell: pwsh
+        run: .\packaging\Build-Msix.ps1 -Configuration Release -Platform ${{ matrix.platform }}
+
+      - name: Upload ${{ matrix.platform }} MSIX and symbols artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: DevTunnelUi-${{ matrix.platform }}-msix
           path: |
-            out/msix/DevTunnelUi_x64.msix
-            out/msix/DevTunnelUi_x64.appxsym
+            out/msix/DevTunnelUi_${{ matrix.platform }}.msix
+            out/msix/DevTunnelUi_${{ matrix.platform }}.appxsym
+          if-no-files-found: error
