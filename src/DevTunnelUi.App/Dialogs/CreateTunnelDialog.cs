@@ -1,5 +1,7 @@
 using DevTunnelUi.ViewModels.Dialogs;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 
 namespace DevTunnelUi.App.Dialogs;
@@ -22,6 +24,7 @@ public sealed partial class CreateTunnelDialog : ContentDialog
             IsOpen = false,
             Visibility = Visibility.Collapsed,
         };
+        AutomationProperties.SetLiveSetting(validationBar, AutomationLiveSetting.Assertive);
 
         TextBox nameBox = new() { Header = "Tunnel name (optional)", PlaceholderText = "e.g. my-local-api", Text = viewModel.TunnelName };
         nameBox.TextChanged += (_, _) => viewModel.TunnelName = nameBox.Text;

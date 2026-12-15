@@ -20,25 +20,30 @@
 
             <StackPanel Orientation="Horizontal" Spacing="8">
                 <TextBox
+                    x:Uid="TunnelsFilterBox"
                     Width="260"
+                    AutomationProperties.Name="Filter tunnels"
                     PlaceholderText="Filter by name, ID, cluster, label..."
                     Text="{x:Bind ViewModel.SearchQuery, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                 <CheckBox
+                    x:Uid="TunnelsOwnedOnly"
                     VerticalAlignment="Center"
                     Content="Owned only"
                     IsChecked="{x:Bind ViewModel.OwnedOnly, Mode=TwoWay}" />
-                <Button Command="{x:Bind ViewModel.RefreshCommand}" Content="Refresh" />
+                <Button x:Uid="TunnelsRefreshButton" Command="{x:Bind ViewModel.RefreshCommand}" Content="Refresh" />
                 <ProgressRing
                     Width="20"
                     Height="20"
                     VerticalAlignment="Center"
+                    AutomationProperties.Name="Loading tunnels"
                     IsActive="{x:Bind ViewModel.IsBusy, Mode=OneWay}" />
             </StackPanel>
 
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-                <Button Command="{x:Bind ViewModel.QuickHostCommand}" Content="Quick Host..." />
-                <Button Command="{x:Bind ViewModel.ConnectCommand}" Content="Connect..." />
+                <Button x:Uid="TunnelsQuickHostButton" Command="{x:Bind ViewModel.QuickHostCommand}" Content="Quick Host..." />
+                <Button x:Uid="TunnelsConnectButton" Command="{x:Bind ViewModel.ConnectCommand}" Content="Connect..." />
                 <Button
+                    x:Uid="TunnelsCreateButton"
                     Command="{x:Bind ViewModel.CreateTunnelCommand}"
                     Content="Create Tunnel"
                     Style="{StaticResource AccentButtonStyle}" />
@@ -64,6 +69,7 @@
                         TextWrapping="Wrap"
                         Visibility="{x:Bind conv:XamlBind.Visible(ViewModel.IsEmptyList), Mode=OneWay}" />
                     <ListView
+                        AutomationProperties.Name="Dev tunnels list"
                         ItemsSource="{x:Bind ViewModel.FilteredTunnels}"
                         SelectedItem="{x:Bind ViewModel.SelectedTunnel, Mode=TwoWay}"
                         SelectionMode="Single">
@@ -105,6 +111,7 @@
             <Border Grid.Column="1" Style="{StaticResource CardBorderStyle}">
                 <Grid>
                     <TextBlock
+                        x:Uid="TunnelsSelectPrompt"
                         HorizontalAlignment="Center"
                         VerticalAlignment="Center"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -115,7 +122,10 @@
                         <StackPanel Spacing="16">
                             <!-- Header + Actions -->
                             <StackPanel Spacing="6">
-                                <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="{x:Bind ViewModel.DetailTitle, Mode=OneWay}" />
+                                <TextBlock
+                                    AutomationProperties.HeadingLevel="Level1"
+                                    Style="{StaticResource SectionHeaderStyle}"
+                                    Text="{x:Bind ViewModel.DetailTitle, Mode=OneWay}" />
                                 <TextBlock Style="{StaticResource SubtleLabelStyle}" Text="{x:Bind ViewModel.DetailMeta, Mode=OneWay}" TextWrapping="Wrap" />
                                 <TextBlock Text="{x:Bind ViewModel.DetailDescription, Mode=OneWay}" TextWrapping="Wrap" />
 
@@ -135,7 +145,11 @@
                             <!-- Ports Section -->
                             <StackPanel Spacing="8">
                                 <Grid>
-                                    <TextBlock FontSize="15" FontWeight="SemiBold" Text="Forwarded Ports" />
+                                    <TextBlock
+                                        AutomationProperties.HeadingLevel="Level2"
+                                        FontSize="15"
+                                        FontWeight="SemiBold"
+                                        Text="Forwarded Ports" />
                                     <Button
                                         HorizontalAlignment="Right"
                                         Command="{x:Bind ViewModel.AddPortCommand}"
@@ -189,7 +203,11 @@
                             <!-- Access Control Section -->
                             <StackPanel Spacing="8">
                                 <Grid>
-                                    <TextBlock FontSize="15" FontWeight="SemiBold" Text="Access Control Rules" />
+                                    <TextBlock
+                                        AutomationProperties.HeadingLevel="Level2"
+                                        FontSize="15"
+                                        FontWeight="SemiBold"
+                                        Text="Access Control Rules" />
                                     <Button
                                         HorizontalAlignment="Right"
                                         Command="{x:Bind ViewModel.AddRuleCommand}"

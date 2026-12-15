@@ -237,6 +237,7 @@ public sealed class ViewModelTests
         InMemorySettingsStore settings = new();
         await settings.SaveAsync(new AppSettings
         {
+            Theme = AppThemePreference.Dark,
             DefaultPortProtocol = "https",
             PinnedTunnels = [new PinnedTunnelEntry { TunnelId = "t1", ClusterId = "usw2", DisplayName = "My Tunnel" }],
         });
@@ -246,9 +247,14 @@ public sealed class ViewModelTests
         SettingsViewModel vm = new(settings, auth, startup, messenger);
 
         await vm.LoadCommand.ExecuteAsync(null);
+        Assert.Equal(2, vm.SelectedThemeIndex); // Dark
         Assert.Equal(2, vm.SelectedProtocolIndex); // https
         Assert.True(vm.HasPinnedTunnels);
         Assert.Single(vm.PinnedTunnels);
+
+        vm.SelectedThemeIndex = 1; // Light
+        await vm.PersistTogglesAsync();
+        Assert.Equal(AppThemePreference.Light, settings.Current.Theme);
 
         await vm.PinnedTunnels[0].UnpinCommand.ExecuteAsync(null);
         Assert.False(vm.HasPinnedTunnels);

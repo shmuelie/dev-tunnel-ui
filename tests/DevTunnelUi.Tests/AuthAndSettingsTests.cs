@@ -77,8 +77,10 @@ public sealed class AuthAndSettingsTests
             AppSettings updated = initial with
             {
                 Environment = DevTunnelEnvironment.Staging,
+                Theme = AppThemePreference.Dark,
                 ShareCliTokenCache = false,
                 StartMinimizedToTray = true,
+                WindowBounds = new WindowBoundsState(120, 80, 1280, 820, IsMaximized: true),
                 PinnedTunnels =
                 [
                     new PinnedTunnelEntry
@@ -95,10 +97,13 @@ public sealed class AuthAndSettingsTests
 
             string rawJson = await File.ReadAllTextAsync(tempFile);
             Assert.Contains("\"environment\": \"Staging\"", rawJson);
+            Assert.Contains("\"theme\": \"Dark\"", rawJson);
 
             JsonAppSettingsStore reloadedStore = new(tempFile);
             AppSettings reloaded = await reloadedStore.LoadAsync();
             Assert.Equal(DevTunnelEnvironment.Staging, reloaded.Environment);
+            Assert.Equal(AppThemePreference.Dark, reloaded.Theme);
+            Assert.Equal(new WindowBoundsState(120, 80, 1280, 820, IsMaximized: true), reloaded.WindowBounds);
             Assert.False(reloaded.ShareCliTokenCache);
             Assert.True(reloaded.StartMinimizedToTray);
             Assert.Single(reloaded.PinnedTunnels);
@@ -180,5 +185,39 @@ public sealed class AuthAndSettingsTests
         Assert.NotNull(roundTripped.Endpoints);
         Assert.Single(roundTripped.Endpoints);
         Assert.IsType<TunnelRelayTunnelEndpoint>(roundTripped.Endpoints[0]);
+    }
+
+    [Fact]
+    public void WindowBoundsCalculator_PreservesVisibleBoundsAndRecoversOffScreenWindows()
+    {
+        DisplayWorkArea primary = new(0, 0, 1920, 1040);
+        DisplayWorkArea secondary = new(1920, 0, 1920, 1040);
+
+        // Null or invalid bounds return null (use default sizing)
+        Assert.Null(WindowBoundsCalculator.ResolveRestoredBounds(null, [primary]));
+        Assert.Null(WindowBoundsCalculator.ResolveRestoredBounds(new WindowBoundsState(0, 0, 0, 800, false), [primary]));
+        Assert.Null(WindowBoundsCalculator.ResolveRestoredBounds(new WindowBoundsState(100, 100, 1000, 700, false), []));
+
+        // Visible on secondary display: preserved exactly
+        WindowBoundsState onSecondary = new(2100, 120, 1200, 760, IsMaximized: false);
+        WindowBoundsState? restoredSecondary = WindowBoundsCalculator.ResolveRestoredBounds(onSecondary, [primary, secondary]);
+        Assert.Equal(onSecondary, restoredSecondary);
+
+        // Secondary monitor disconnected: off-screen bounds are clamped and centered on primary
+        WindowBoundsState? recovered = WindowBoundsCalculator.ResolveRestoredBounds(onSecondary, [primary]);
+        Assert.NotNull(recovered);
+        Assert.Equal(360, recovered.X);
+        Assert.Equal(140, recovered.Y);
+        Assert.Equal(1200, recovered.Width);
+        Assert.Equal(760, recovered.Height);
+
+        // Oversized window with title bar above work area: clamped to display size and visible top
+        WindowBoundsState oversized = new(50, -200, 2600, 1400, IsMaximized: true);
+        WindowBoundsState? clamped = WindowBoundsCalculator.ResolveRestoredBounds(oversized, [primary]);
+        Assert.NotNull(clamped);
+        Assert.Equal(0, clamped.Y);
+        Assert.Equal(1920, clamped.Width);
+        Assert.Equal(1040, clamped.Height);
+        Assert.True(clamped.IsMaximized);
     }
 }
