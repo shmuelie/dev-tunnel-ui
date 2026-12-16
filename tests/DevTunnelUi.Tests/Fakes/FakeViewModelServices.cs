@@ -3,6 +3,7 @@ using DevTunnelUi.Core.Abstractions;
 using DevTunnelUi.Core.Models;
 using DevTunnelUi.Core.Settings;
 using DevTunnelUi.ViewModels.Abstractions;
+using DevTunnelUi.ViewModels.Dialogs;
 using Microsoft.DevTunnels.Contracts;
 
 namespace DevTunnelUi.Tests.Fakes;
@@ -142,6 +143,7 @@ internal sealed class FakeDialogService : IDialogService
     public ConnectTunnelResult? NextConnect { get; set; }
     public string[]? NextMintScopes { get; set; }
     public string? NextAccessToken { get; set; }
+    public SshConfigSaveResult? NextSshConfigSave { get; set; }
     public bool NextConfirm { get; set; } = true;
 
     public Task<CreateTunnelRequest?> ShowCreateTunnelAsync(IReadOnlyList<ClusterDetails> clusters, string? recommendedClusterId, string defaultProtocol) =>
@@ -164,6 +166,15 @@ internal sealed class FakeDialogService : IDialogService
 
     public Task<string?> ShowAccessTokenInputAsync() =>
         Task.FromResult(NextAccessToken);
+
+    public Task<SshConfigSaveResult?> ShowSshConfigPreviewAsync(
+        string defaultHostAlias,
+        string tunnelTarget,
+        ushort port,
+        string configFilePath,
+        string? executablePath = null,
+        int? connectTimeoutSeconds = null) =>
+        Task.FromResult(NextSshConfigSave);
 
     public Task<bool> ConfirmAsync(string title, string message, string primaryButtonText = "Confirm") =>
         Task.FromResult(NextConfirm);

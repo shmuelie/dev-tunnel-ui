@@ -1,4 +1,5 @@
 using DevTunnelUi.Core.Models;
+using DevTunnelUi.ViewModels.Dialogs;
 using Microsoft.DevTunnels.Contracts;
 
 namespace DevTunnelUi.ViewModels.Abstractions;
@@ -36,6 +37,14 @@ public interface IDialogService
     Task<string[]?> ShowMintTokenScopesAsync();
 
     Task<string?> ShowAccessTokenInputAsync();
+
+    Task<SshConfigSaveResult?> ShowSshConfigPreviewAsync(
+        string defaultHostAlias,
+        string tunnelTarget,
+        ushort port,
+        string configFilePath,
+        string? executablePath = null,
+        int? connectTimeoutSeconds = null);
 
     Task<bool> ConfirmAsync(string title, string message, string primaryButtonText = "Confirm");
 }

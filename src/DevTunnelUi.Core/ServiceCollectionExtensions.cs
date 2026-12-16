@@ -4,6 +4,7 @@ using DevTunnelUi.Core.Diagnostics;
 using DevTunnelUi.Core.Management;
 using DevTunnelUi.Core.Sessions;
 using DevTunnelUi.Core.Settings;
+using DevTunnelUi.Core.Ssh;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace DevTunnelUi.Core;
@@ -22,6 +23,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IDevTunnelManagementService, DevTunnelManagementService>();
         services.AddSingleton<ITunnelConnectionFactory, TunnelConnectionFactory>();
         services.AddSingleton<ITunnelSessionManager, TunnelSessionManager>();
+        services.AddSingleton<IDtsshService, DtsshService>();
+        services.AddSingleton<ISshConfigFileEditor, SshConfigFileEditor>();
         return services;
     }
 }

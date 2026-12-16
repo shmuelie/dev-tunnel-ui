@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Messaging;
 using DevTunnelUi.Core.Abstractions;
 using DevTunnelUi.Core.Models;
 using DevTunnelUi.Core.Settings;
+using DevTunnelUi.Core.Ssh;
 using DevTunnelUi.ViewModels.Abstractions;
 using DevTunnelUi.ViewModels.Messages;
 
@@ -45,6 +46,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly IStartupTaskService startupTaskService;
     private readonly IClipboardLauncher clipboard;
     private readonly IAppInfoProvider appInfo;
+    private readonly IDtsshService dtsshService;
     private readonly IMessenger messenger;
 
     private bool isLoading;
@@ -55,7 +57,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         IStartupTaskService startupTaskService,
         IMessenger messenger,
         IClipboardLauncher? clipboard = null,
-        IAppInfoProvider? appInfo = null)
+        IAppInfoProvider? appInfo = null,
+        IDtsshService? dtsshService = null)
     {
         this.settingsStore = settingsStore;
         this.authService = authService;
@@ -63,11 +66,15 @@ public sealed partial class SettingsViewModel : ObservableObject
         this.messenger = messenger;
         this.clipboard = clipboard ?? NullClipboardLauncher.Instance;
         this.appInfo = appInfo ?? DefaultAppInfoProvider.Instance;
+        this.dtsshService = dtsshService ?? new DtsshService();
 
         StartupStatusText = "Windows Startup Task: Checking...";
         SettingsFilePath = $"Settings file: {settingsStore.FilePath}";
         AppVersionText = $"Version {this.appInfo.AppVersion}";
         AboutDescription = "Native WinUI 3 companion built directly on the official Microsoft.DevTunnels .NET SDK.";
+        DtsshExecutablePath = string.Empty;
+        DtsshConnectTimeoutText = string.Empty;
+        DtsshStatusText = string.Empty;
     }
 
     public IReadOnlyList<string> ProtocolChoices { get; } = ["auto", "http", "https", "ssh"];
@@ -107,10 +114,25 @@ public sealed partial class SettingsViewModel : ObservableObject
     public partial bool AutoReconnect { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowDtsshCacheHint))]
     public partial bool ShareCliTokenCache { get; set; }
+
+    public bool ShowDtsshCacheHint => !ShareCliTokenCache;
 
     [ObservableProperty]
     public partial int SelectedProtocolIndex { get; set; }
+
+    [ObservableProperty]
+    public partial string DtsshExecutablePath { get; set; }
+
+    [ObservableProperty]
+    public partial string DtsshConnectTimeoutText { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsDtsshAvailable { get; set; }
+
+    [ObservableProperty]
+    public partial string DtsshStatusText { get; set; }
 
     [ObservableProperty]
     public partial string SettingsFilePath { get; set; }
@@ -136,7 +158,10 @@ public sealed partial class SettingsViewModel : ObservableObject
             EnableToastNotifications = s.EnableToastNotifications;
             AutoReconnect = s.AutoReconnect;
             ShareCliTokenCache = s.ShareCliTokenCache;
+            DtsshExecutablePath = s.DtsshExecutablePath ?? string.Empty;
+            DtsshConnectTimeoutText = s.DtsshConnectTimeoutSeconds?.ToString() ?? string.Empty;
             SettingsFilePath = $"Settings file: {settingsStore.FilePath}";
+            RefreshDtsshDetection();
 
             int protoIdx = 0;
             for (int i = 0; i < ProtocolChoices.Count; i++)
@@ -270,6 +295,16 @@ public sealed partial class SettingsViewModel : ObservableObject
             _ => AppThemePreference.System,
         };
 
+        int? timeout = ParseOptionalDtsshTimeout(out string? timeoutError);
+        if (timeoutError is not null)
+        {
+            timeout = settingsStore.Current.DtsshConnectTimeoutSeconds;
+        }
+
+        string? dtsshPath = string.IsNullOrWhiteSpace(DtsshExecutablePath)
+            ? null
+            : DtsshExecutablePath.Trim();
+
         AppSettings next = settingsStore.Current with
         {
             Theme = theme,
@@ -279,9 +314,66 @@ public sealed partial class SettingsViewModel : ObservableObject
             AutoReconnect = AutoReconnect,
             ShareCliTokenCache = ShareCliTokenCache,
             DefaultPortProtocol = protocol,
+            DtsshExecutablePath = dtsshPath,
+            DtsshConnectTimeoutSeconds = timeout,
         };
         await settingsStore.SaveAsync(next);
         messenger.Send(new SettingsChangedMessage(next));
+    }
+
+    [RelayCommand]
+    public async Task SaveDtsshSettingsAsync()
+    {
+        int? timeout = ParseOptionalDtsshTimeout(out string? error);
+        if (error is not null)
+        {
+            messenger.Send(new BannerMessage("Invalid dtssh timeout", error, BannerSeverity.Warning));
+            return;
+        }
+
+        string? dtsshPath = string.IsNullOrWhiteSpace(DtsshExecutablePath)
+            ? null
+            : DtsshExecutablePath.Trim();
+
+        await RunSettingOperationAsync(async () =>
+        {
+            AppSettings next = settingsStore.Current with
+            {
+                DtsshExecutablePath = dtsshPath,
+                DtsshConnectTimeoutSeconds = timeout,
+            };
+            await settingsStore.SaveAsync(next);
+            messenger.Send(new SettingsChangedMessage(next));
+            RefreshDtsshDetection();
+            messenger.Send(new BannerMessage("dtssh settings saved", DtsshStatusText, BannerSeverity.Success));
+        }, "Failed to save dtssh settings");
+    }
+
+    [RelayCommand]
+    public void RefreshDtsshDetection()
+    {
+        DtsshDetectionResult result = dtsshService.Detect(DtsshExecutablePath);
+        IsDtsshAvailable = result.IsAvailable;
+        DtsshStatusText = result.StatusText;
+    }
+
+    private int? ParseOptionalDtsshTimeout(out string? error)
+    {
+        error = null;
+        if (string.IsNullOrWhiteSpace(DtsshConnectTimeoutText))
+        {
+            return null;
+        }
+
+        if (!int.TryParse(DtsshConnectTimeoutText.Trim(), out int seconds)
+            || seconds < DtsshService.MinConnectTimeoutSeconds
+            || seconds > DtsshService.MaxConnectTimeoutSeconds)
+        {
+            error = $"Enter a whole number between {DtsshService.MinConnectTimeoutSeconds} and {DtsshService.MaxConnectTimeoutSeconds} seconds, or leave blank for default (30s).";
+            return null;
+        }
+
+        return seconds;
     }
 
     private Task UnpinTunnelAsync(PinnedTunnelItemViewModel item) =>

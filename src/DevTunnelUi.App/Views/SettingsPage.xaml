@@ -147,6 +147,59 @@
                     SelectedIndex="{x:Bind ViewModel.SelectedProtocolIndex, Mode=TwoWay}" />
             </ctk:SettingsCard>
 
+            <!-- dtssh OpenSSH ProxyCommand Integration -->
+            <TextBlock
+                Margin="0,12,0,2"
+                AutomationProperties.HeadingLevel="Level2"
+                FontSize="15"
+                FontWeight="SemiBold"
+                Text="SSH (dtssh) Integration" />
+            <ctk:SettingsExpander
+                Description="{x:Bind ViewModel.DtsshStatusText, Mode=OneWay}"
+                Header="OpenSSH ProxyCommand via dtssh"
+                IsExpanded="True">
+                <ctk:SettingsExpander.HeaderIcon>
+                    <FontIcon Glyph="&#xE756;" />
+                </ctk:SettingsExpander.HeaderIcon>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Command="{x:Bind ViewModel.RefreshDtsshDetectionCommand}" Content="Re-check" />
+                    <Button
+                        Command="{x:Bind ViewModel.SaveDtsshSettingsCommand}"
+                        Content="Save"
+                        Style="{StaticResource AccentButtonStyle}" />
+                </StackPanel>
+                <ctk:SettingsExpander.Items>
+                    <ctk:SettingsCard
+                        Description="Leave blank to use dtssh from PATH."
+                        Header="Custom dtssh executable path">
+                        <TextBox
+                            Width="320"
+                            AutomationProperties.Name="Custom dtssh executable path"
+                            PlaceholderText="Auto-detect dtssh on PATH"
+                            Text="{x:Bind ViewModel.DtsshExecutablePath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    </ctk:SettingsCard>
+                    <ctk:SettingsCard
+                        Description="Optional --connect-timeout in seconds (1–86400; blank uses dtssh default 30s)."
+                        Header="Connect timeout (seconds)">
+                        <TextBox
+                            Width="160"
+                            AutomationProperties.Name="dtssh connect timeout in seconds"
+                            PlaceholderText="30 (default)"
+                            Text="{x:Bind ViewModel.DtsshConnectTimeoutText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    </ctk:SettingsCard>
+                    <ctk:SettingsCard
+                        ContentAlignment="Vertical"
+                        Visibility="{x:Bind conv:XamlBind.Visible(ViewModel.ShowDtsshCacheHint), Mode=OneWay}">
+                        <InfoBar
+                            Title="Shared CLI token cache is off"
+                            IsClosable="False"
+                            IsOpen="True"
+                            Message="dtssh devtunnel connect authenticates using devtunnel.exe's signed-in account. Enable 'Share DPAPI token cache with devtunnel.exe CLI' above so sign-in stays aligned."
+                            Severity="Informational" />
+                    </ctk:SettingsCard>
+                </ctk:SettingsExpander.Items>
+            </ctk:SettingsExpander>
+
             <!-- Pinned Quick-Host Tunnels -->
             <TextBlock
                 x:Uid="SettingsPinnedHeader"

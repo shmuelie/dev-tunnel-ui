@@ -10,6 +10,7 @@ All notable changes to DevTunnel UI will be documented in this file.
 - Custom extended Mica title bar (`ExtendsContentIntoTitleBar`), global `NavigationView.AutoSuggestBox` tunnel search, and reusable `StatusBannerControl`.
 - Native AOT-safe `CommunityToolkit.WinUI.*` (`8.2.251219`) UI upgrades: `SettingsCard` / `SettingsExpander` on Settings & Account, `GridSplitter` resizable panes on Tunnels & Diagnostics, `Segmented` filters (Owned/All tunnels, trace log severity), `WrapPanel` fluid action/summary strips, `MetadataControl`, `DispatcherQueueTimer.Debounce` tunnel filtering, and `Implicit` entrance animations.
 - `EnableAotAnalyzer` and `EnableTrimAnalyzer` across `Core`, `ViewModels`, and `App`.
+- Optional `dtssh` OpenSSH `ProxyCommand` integration: `PATH`/custom executable detection and `--connect-timeout` setting in Settings (with CLI token cache interoperability hint), plus `TunnelsPage` port actions to launch SSH in Windows Terminal/`ssh.exe`, copy `dtssh` SSH commands, copy `~/.ssh/config` snippets, or preview and save managed `~/.ssh/config` `Host` blocks.
 
 ## [0.1.0] - 2026-12-14
 
