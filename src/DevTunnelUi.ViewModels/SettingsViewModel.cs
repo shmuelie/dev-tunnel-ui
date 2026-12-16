@@ -34,9 +34,17 @@ public sealed partial class PinnedTunnelItemViewModel : ObservableObject
 
 public sealed partial class SettingsViewModel : ObservableObject
 {
+    public const string RepositoryUrl = "https://github.com/shmuelie/dev-tunnel-ui";
+    public const string PrivacyPolicyUrl = "https://github.com/shmuelie/dev-tunnel-ui/blob/main/PRIVACY.md";
+    public const string SecurityPolicyUrl = "https://github.com/shmuelie/dev-tunnel-ui/blob/main/SECURITY.md";
+    public const string LicenseUrl = "https://github.com/shmuelie/dev-tunnel-ui/blob/main/LICENSE";
+    public const string ThirdPartyNoticesUrl = "https://github.com/shmuelie/dev-tunnel-ui/blob/main/THIRD-PARTY-NOTICES.txt";
+
     private readonly IAppSettingsStore settingsStore;
     private readonly IDevTunnelAuthService authService;
     private readonly IStartupTaskService startupTaskService;
+    private readonly IClipboardLauncher clipboard;
+    private readonly IAppInfoProvider appInfo;
     private readonly IMessenger messenger;
 
     private bool isLoading;
@@ -45,15 +53,21 @@ public sealed partial class SettingsViewModel : ObservableObject
         IAppSettingsStore settingsStore,
         IDevTunnelAuthService authService,
         IStartupTaskService startupTaskService,
-        IMessenger messenger)
+        IMessenger messenger,
+        IClipboardLauncher? clipboard = null,
+        IAppInfoProvider? appInfo = null)
     {
         this.settingsStore = settingsStore;
         this.authService = authService;
         this.startupTaskService = startupTaskService;
         this.messenger = messenger;
+        this.clipboard = clipboard ?? NullClipboardLauncher.Instance;
+        this.appInfo = appInfo ?? DefaultAppInfoProvider.Instance;
 
         StartupStatusText = "Windows Startup Task: Checking...";
         SettingsFilePath = $"Settings file: {settingsStore.FilePath}";
+        AppVersionText = $"Version {this.appInfo.AppVersion}";
+        AboutDescription = "Native WinUI 3 companion built directly on the official Microsoft.DevTunnels .NET SDK.";
     }
 
     public IReadOnlyList<string> ProtocolChoices { get; } = ["auto", "http", "https", "ssh"];
@@ -61,6 +75,12 @@ public sealed partial class SettingsViewModel : ObservableObject
     public IReadOnlyList<string> ThemeChoices { get; } = ["System default", "Light", "Dark"];
 
     public ObservableCollection<PinnedTunnelItemViewModel> PinnedTunnels { get; } = [];
+
+    [ObservableProperty]
+    public partial string AppVersionText { get; set; }
+
+    [ObservableProperty]
+    public partial string AboutDescription { get; set; }
 
     [ObservableProperty]
     public partial int SelectedThemeIndex { get; set; }
@@ -290,6 +310,27 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
     }
 
+    [RelayCommand]
+    private void OpenRepository() => clipboard.OpenUrl(RepositoryUrl);
+
+    [RelayCommand]
+    private void OpenPrivacyPolicy() => clipboard.OpenUrl(PrivacyPolicyUrl);
+
+    [RelayCommand]
+    private void OpenSecurityPolicy() => clipboard.OpenUrl(SecurityPolicyUrl);
+
+    [RelayCommand]
+    private void OpenLicense() => clipboard.OpenUrl(LicenseUrl);
+
+    [RelayCommand]
+    private void OpenThirdPartyNotices()
+    {
+        string target = !string.IsNullOrWhiteSpace(appInfo.ThirdPartyNoticesFilePath)
+            ? appInfo.ThirdPartyNoticesFilePath
+            : ThirdPartyNoticesUrl;
+        clipboard.OpenUrl(target);
+    }
+
     private void SyncPinnedTunnels(IReadOnlyList<PinnedTunnelEntry> pinned)
     {
         PinnedTunnels.Clear();
@@ -299,5 +340,19 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
 
         HasPinnedTunnels = PinnedTunnels.Count > 0;
+    }
+
+    private sealed class NullClipboardLauncher : IClipboardLauncher
+    {
+        public static NullClipboardLauncher Instance { get; } = new();
+        public void CopyText(string? text) { }
+        public void OpenUrl(string? url) { }
+    }
+
+    private sealed class DefaultAppInfoProvider : IAppInfoProvider
+    {
+        public static DefaultAppInfoProvider Instance { get; } = new();
+        public string AppVersion => "0.1.0.0";
+        public string? ThirdPartyNoticesFilePath => null;
     }
 }

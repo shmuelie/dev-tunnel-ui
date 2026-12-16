@@ -11,13 +11,8 @@ namespace DevTunnelUi.ViewModels;
 
 public sealed partial class AccountViewModel : ObservableObject
 {
-    private static readonly DevTunnelEnvironment[] EnvironmentValues =
-    [
-        DevTunnelEnvironment.Production,
-        DevTunnelEnvironment.Staging,
-        DevTunnelEnvironment.Development,
-    ];
-
+    private readonly DevTunnelEnvironment[] environmentValues;
+    private readonly bool allowNonProductionEnvironments;
     private readonly IDevTunnelAuthService authService;
     private readonly IAppSettingsStore settingsStore;
     private readonly IDialogService dialogService;
@@ -34,7 +29,8 @@ public sealed partial class AccountViewModel : ObservableObject
         IDialogService dialogService,
         IClipboardLauncher clipboard,
         IUiDispatcher dispatcher,
-        IMessenger messenger)
+        IMessenger messenger,
+        bool? allowNonProductionEnvironments = null)
     {
         this.authService = authService;
         this.settingsStore = settingsStore;
@@ -42,6 +38,20 @@ public sealed partial class AccountViewModel : ObservableObject
         this.clipboard = clipboard;
         this.dispatcher = dispatcher;
         this.messenger = messenger;
+        this.allowNonProductionEnvironments = allowNonProductionEnvironments
+            ?? DevTunnelEnvironmentPolicy.AreNonProductionEnvironmentsEnabled();
+
+        environmentValues = [.. DevTunnelEnvironmentPolicy.GetAvailableEnvironments(this.allowNonProductionEnvironments)];
+        EnvironmentChoices = environmentValues
+            .Select(e => e switch
+            {
+                DevTunnelEnvironment.Production => "Production (global.rel.tunnels.api.visualstudio.com)",
+                DevTunnelEnvironment.Staging => "Staging / PPE",
+                DevTunnelEnvironment.Development => "Development",
+                _ => e.ToDisplayName(),
+            })
+            .ToArray();
+        ShowEnvironmentSelector = environmentValues.Length > 1;
 
         ProviderText = string.Empty;
         UsernameText = "Not signed in";
@@ -57,12 +67,9 @@ public sealed partial class AccountViewModel : ObservableObject
         RenderAccount(authService.CurrentAccount);
     }
 
-    public IReadOnlyList<string> EnvironmentChoices { get; } =
-    [
-        "Production (global.rel.tunnels.api.visualstudio.com)",
-        "Staging / PPE",
-        "Development",
-    ];
+    public IReadOnlyList<string> EnvironmentChoices { get; }
+
+    public bool ShowEnvironmentSelector { get; }
 
     [ObservableProperty]
     public partial string ProviderText { get; set; }
@@ -225,21 +232,22 @@ public sealed partial class AccountViewModel : ObservableObject
 
     partial void OnSelectedEnvironmentIndexChanged(int value)
     {
-        if (suppressEnvChange || value < 0 || value >= EnvironmentValues.Length)
+        if (suppressEnvChange || value < 0 || value >= environmentValues.Length)
         {
             return;
         }
 
-        _ = SwitchEnvironmentAsync(EnvironmentValues[value]);
+        _ = SwitchEnvironmentAsync(environmentValues[value]);
     }
 
     public async Task SwitchEnvironmentAsync(DevTunnelEnvironment environment)
     {
-        authService.Configure(environment, settingsStore.Current.ShareCliTokenCache);
-        AppSettings updated = settingsStore.Current with { Environment = environment };
+        DevTunnelEnvironment effective = DevTunnelEnvironmentPolicy.Normalize(environment, allowNonProductionEnvironments);
+        authService.Configure(effective, settingsStore.Current.ShareCliTokenCache);
+        AppSettings updated = settingsStore.Current with { Environment = effective };
         await settingsStore.SaveAsync(updated);
         messenger.Send(new SettingsChangedMessage(updated));
-        ServiceUriText = $"Endpoint: {environment.GetServiceProperties().ServiceUri}";
+        ServiceUriText = $"Endpoint: {effective.GetServiceProperties().ServiceUri}";
         await authService.RefreshCurrentAccountAsync();
     }
 
@@ -296,9 +304,12 @@ public sealed partial class AccountViewModel : ObservableObject
         suppressEnvChange = true;
         try
         {
-            int idx = Array.IndexOf(EnvironmentValues, authService.CurrentEnvironment);
+            DevTunnelEnvironment effective = DevTunnelEnvironmentPolicy.Normalize(
+                authService.CurrentEnvironment,
+                allowNonProductionEnvironments);
+            int idx = Array.IndexOf(environmentValues, effective);
             SelectedEnvironmentIndex = idx >= 0 ? idx : 0;
-            ServiceUriText = $"Endpoint: {authService.CurrentEnvironment.GetServiceProperties().ServiceUri}";
+            ServiceUriText = $"Endpoint: {effective.GetServiceProperties().ServiceUri}";
         }
         finally
         {

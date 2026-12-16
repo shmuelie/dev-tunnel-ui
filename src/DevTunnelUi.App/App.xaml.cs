@@ -3,6 +3,7 @@ using DevTunnelUi.App.Services;
 using DevTunnelUi.Core;
 using DevTunnelUi.Core.Abstractions;
 using DevTunnelUi.Core.Diagnostics;
+using DevTunnelUi.Core.Models;
 using DevTunnelUi.Core.Settings;
 using DevTunnelUi.ViewModels;
 using DevTunnelUi.ViewModels.Abstractions;
@@ -36,6 +37,7 @@ public partial class App : Application
         builder.Services.AddSingleton<WinUiDispatcher>();
         builder.Services.AddSingleton<IUiDispatcher>(sp => sp.GetRequiredService<WinUiDispatcher>());
         builder.Services.AddSingleton<IClipboardLauncher, ClipboardLauncher>();
+        builder.Services.AddSingleton<IAppInfoProvider, AppInfoProvider>();
         builder.Services.AddSingleton<IStartupTaskService, StartupTaskService>();
         builder.Services.AddSingleton<WinUiDialogService>();
         builder.Services.AddSingleton<IDialogService>(sp => sp.GetRequiredService<WinUiDialogService>());
@@ -122,7 +124,9 @@ public partial class App : Application
         AppSettings settings = await settingsStore.LoadAsync();
 
         IDevTunnelAuthService authService = Services.GetRequiredService<IDevTunnelAuthService>();
-        authService.Configure(settings.Environment, settings.ShareCliTokenCache);
+        bool allowNonProd = DevTunnelEnvironmentPolicy.AreNonProductionEnvironmentsEnabled();
+        DevTunnelEnvironment effectiveEnvironment = DevTunnelEnvironmentPolicy.Normalize(settings.Environment, allowNonProd);
+        authService.Configure(effectiveEnvironment, settings.ShareCliTokenCache);
 
         ToastNotificationService toastService = Services.GetRequiredService<ToastNotificationService>();
         toastService.Initialize(() => ShowDashboard("sessions"));

@@ -205,13 +205,28 @@
                 FontWeight="SemiBold"
                 Text="About DevTunnel UI" />
             <ctk:SettingsExpander
-                Description="Powered directly by official Microsoft.DevTunnels NuGet SDK (Contracts / Management / Connections 1.3.85)."
-                Header="DevTunnel UI">
+                Description="{x:Bind ViewModel.AboutDescription, Mode=OneWay}"
+                Header="DevTunnel UI"
+                IsExpanded="True">
                 <ctk:SettingsExpander.HeaderIcon>
                     <FontIcon Glyph="&#xE946;" />
                 </ctk:SettingsExpander.HeaderIcon>
+                <TextBlock
+                    VerticalAlignment="Center"
+                    AutomationProperties.Name="Application version"
+                    Style="{StaticResource SubtleLabelStyle}"
+                    Text="{x:Bind ViewModel.AppVersionText, Mode=OneWay}" />
                 <ctk:SettingsExpander.Items>
-                    <ctk:SettingsCard ContentAlignment="Vertical">
+                    <ctk:SettingsCard ContentAlignment="Vertical" Header="Project &amp; Legal Links">
+                        <ctk:WrapPanel HorizontalSpacing="8" VerticalSpacing="8">
+                            <HyperlinkButton Command="{x:Bind ViewModel.OpenRepositoryCommand}" Content="GitHub Repository" />
+                            <HyperlinkButton Command="{x:Bind ViewModel.OpenPrivacyPolicyCommand}" Content="Privacy Policy" />
+                            <HyperlinkButton Command="{x:Bind ViewModel.OpenSecurityPolicyCommand}" Content="Security Policy" />
+                            <HyperlinkButton Command="{x:Bind ViewModel.OpenLicenseCommand}" Content="MIT License" />
+                            <HyperlinkButton Command="{x:Bind ViewModel.OpenThirdPartyNoticesCommand}" Content="Third-Party Notices" />
+                        </ctk:WrapPanel>
+                    </ctk:SettingsCard>
+                    <ctk:SettingsCard ContentAlignment="Vertical" Header="Local Configuration">
                         <TextBlock
                             IsTextSelectionEnabled="True"
                             Style="{StaticResource SubtleLabelStyle}"
