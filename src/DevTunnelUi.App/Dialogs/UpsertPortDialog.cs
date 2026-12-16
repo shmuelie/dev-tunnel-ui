@@ -41,9 +41,13 @@ public sealed partial class UpsertPortDialog : ContentDialog
         {
             Header = "Protocol",
             HorizontalAlignment = HorizontalAlignment.Stretch,
-            ItemsSource = viewModel.ProtocolChoices,
-            SelectedIndex = viewModel.SelectedProtocolIndex,
         };
+        foreach (string choice in viewModel.ProtocolChoices)
+        {
+            protocolCombo.Items.Add(new ComboBoxItem { Content = choice });
+        }
+
+        protocolCombo.SelectedIndex = viewModel.SelectedProtocolIndex;
         protocolCombo.SelectionChanged += (_, _) => viewModel.SelectedProtocolIndex = protocolCombo.SelectedIndex;
 
         TextBox nameBox = new() { Header = "Port name (optional)", PlaceholderText = "e.g. web", Text = viewModel.PortName };

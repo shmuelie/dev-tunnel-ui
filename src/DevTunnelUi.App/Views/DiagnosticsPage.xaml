@@ -37,6 +37,7 @@
                     Style="{StaticResource SubtleLabelStyle}"
                     Text="{x:Bind ViewModel.LastUpdatedText, Mode=OneWay}" />
                 <Button
+                    Height="32"
                     AutomationProperties.Name="Refresh quotas and clusters"
                     Command="{x:Bind ViewModel.RefreshCommand}"
                     ToolTipService.ToolTip="Refresh quotas &amp; clusters">

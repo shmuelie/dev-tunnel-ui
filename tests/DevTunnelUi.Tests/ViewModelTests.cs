@@ -564,4 +564,70 @@ public sealed class ViewModelTests
         fallbackVm.OpenThirdPartyNoticesCommand.Execute(null);
         Assert.Equal([SettingsViewModel.ThirdPartyNoticesUrl], fallbackClipboard.OpenedUrls);
     }
+
+    [Fact]
+    public void MainWindowViewModel_IncludesLiveValuesInTitleBarAutomationNames()
+    {
+        WeakReferenceMessenger messenger = new();
+        FakeAuthService auth = new();
+        FakeTunnelManagementClient fakeMgmt = new();
+        TraceSourceRingBuffer trace = new();
+        FakeManagementClientFactory mgmtFactory = new(fakeMgmt);
+        DevTunnelManagementService mgmt = new(mgmtFactory, trace);
+        TunnelSessionManager sessions = new(mgmt, mgmtFactory, new FakeTunnelConnectionFactory(), trace);
+
+        using MainWindowViewModel vm = new(auth, sessions, new ImmediateUiDispatcher(), messenger);
+
+        Assert.Equal("Network: Online", vm.NetworkStatusAutomationName);
+        Assert.Contains("Idle", vm.SessionBadgeAutomationName);
+        Assert.Contains("alice@contoso.com", vm.AccountStatusAutomationName);
+
+        vm.UpdateNetworkStatus(false);
+        Assert.Equal("Network: Offline", vm.NetworkStatusAutomationName);
+    }
+
+    [Fact]
+    public async Task TunnelsViewModel_SignedOutShowsSignInCtaAndGuidesCreateOrQuickHost()
+    {
+        WeakReferenceMessenger messenger = new();
+        BannerMessage? lastBanner = null;
+        NavigateMessage? lastNav = null;
+        object recipient = new();
+        messenger.Register<BannerMessage>(recipient, (_, msg) => lastBanner = msg);
+        messenger.Register<NavigateMessage>(recipient, (_, msg) => lastNav = msg);
+
+        FakeAuthService auth = new() { CurrentAccount = AccountInfo.SignedOut };
+        FakeTunnelManagementClient fakeMgmt = new();
+        TraceSourceRingBuffer trace = new();
+        FakeManagementClientFactory mgmtFactory = new(fakeMgmt);
+        DevTunnelManagementService mgmt = new(mgmtFactory, trace);
+        TunnelSessionManager sessions = new(mgmt, mgmtFactory, new FakeTunnelConnectionFactory(), trace);
+
+        TunnelsViewModel vm = new(
+            auth,
+            mgmt,
+            sessions,
+            new InMemorySettingsStore(),
+            new FakeDialogService(),
+            new FakeClipboardLauncher(),
+            new ImmediateUiDispatcher(),
+            messenger);
+
+        await vm.OnNavigatedToAsync();
+        Assert.True(vm.IsSignedOut);
+        Assert.True(vm.IsEmptyList);
+
+        await vm.CreateTunnelCommand.ExecuteAsync(null);
+        Assert.NotNull(lastBanner);
+        Assert.True(lastBanner!.ShowAccountAction);
+        Assert.Equal("Sign in required", lastBanner.Title);
+
+        lastBanner = null;
+        await vm.QuickHostCommand.ExecuteAsync(null);
+        Assert.NotNull(lastBanner);
+        Assert.True(lastBanner!.ShowAccountAction);
+
+        vm.OpenAccountCommand.Execute(null);
+        Assert.Equal("account", lastNav?.PageTag);
+    }
 }

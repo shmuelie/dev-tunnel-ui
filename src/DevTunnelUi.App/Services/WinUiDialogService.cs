@@ -6,6 +6,8 @@ using DevTunnelUi.ViewModels.Abstractions;
 using DevTunnelUi.ViewModels.Dialogs;
 using Microsoft.DevTunnels.Contracts;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 
 namespace DevTunnelUi.App.Services;
@@ -104,7 +106,22 @@ public sealed class WinUiDialogService : IDialogService
 
     public async Task<string?> ShowAccessTokenInputAsync()
     {
-        TextBox tokenBox = new() { Header = "Access token (tunnel JWT, Entra JWT, or GitHub token)", AcceptsReturn = false };
+        InfoBar validationBar = new()
+        {
+            Severity = InfoBarSeverity.Error,
+            IsClosable = false,
+            IsOpen = false,
+            Visibility = Visibility.Collapsed,
+        };
+        AutomationProperties.SetLiveSetting(validationBar, AutomationLiveSetting.Assertive);
+
+        PasswordBox tokenBox = new()
+        {
+            Header = "Access token (tunnel JWT, Entra JWT, or GitHub token)",
+            PlaceholderText = "Paste access token",
+            PasswordRevealMode = PasswordRevealMode.Peek,
+        };
+
         ContentDialog dialog = new()
         {
             XamlRoot = RequireXamlRoot(),
@@ -112,11 +129,27 @@ public sealed class WinUiDialogService : IDialogService
             PrimaryButtonText = "Apply",
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Primary,
-            Content = tokenBox,
+            Content = new StackPanel
+            {
+                Spacing = 12,
+                MinWidth = 400,
+                Children = { validationBar, tokenBox },
+            },
         };
 
-        return await dialog.ShowAsync() == ContentDialogResult.Primary && !string.IsNullOrWhiteSpace(tokenBox.Text)
-            ? tokenBox.Text.Trim()
+        dialog.PrimaryButtonClick += (_, args) =>
+        {
+            if (string.IsNullOrWhiteSpace(tokenBox.Password))
+            {
+                validationBar.Message = "Enter an access token before applying.";
+                validationBar.IsOpen = true;
+                validationBar.Visibility = Visibility.Visible;
+                args.Cancel = true;
+            }
+        };
+
+        return await dialog.ShowAsync() == ContentDialogResult.Primary && !string.IsNullOrWhiteSpace(tokenBox.Password)
+            ? tokenBox.Password.Trim()
             : null;
     }
 

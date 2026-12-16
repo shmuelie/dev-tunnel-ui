@@ -74,31 +74,33 @@
                 <TextBlock
                     VerticalAlignment="Center"
                     AutomationProperties.LiveSetting="Polite"
-                    AutomationProperties.Name="Network connectivity status"
+                    AutomationProperties.Name="{x:Bind ViewModel.NetworkStatusAutomationName, Mode=OneWay}"
                     FontSize="12"
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                     Text="{x:Bind ViewModel.NetworkStatusText, Mode=OneWay}" />
                 <TextBlock
                     VerticalAlignment="Center"
+                    AutomationProperties.AccessibilityView="Raw"
                     FontSize="12"
                     Foreground="{ThemeResource TextFillColorTertiaryBrush}"
                     Text="|" />
                 <TextBlock
                     VerticalAlignment="Center"
                     AutomationProperties.LiveSetting="Polite"
-                    AutomationProperties.Name="Active tunnel sessions summary"
+                    AutomationProperties.Name="{x:Bind ViewModel.SessionBadgeAutomationName, Mode=OneWay}"
                     FontSize="12"
                     Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
                     Text="{x:Bind ViewModel.SessionBadgeText, Mode=OneWay}" />
                 <TextBlock
                     VerticalAlignment="Center"
+                    AutomationProperties.AccessibilityView="Raw"
                     FontSize="12"
                     Foreground="{ThemeResource TextFillColorTertiaryBrush}"
                     Text="|" />
                 <TextBlock
                     MaxWidth="260"
                     VerticalAlignment="Center"
-                    AutomationProperties.Name="Signed-in account status"
+                    AutomationProperties.Name="{x:Bind ViewModel.AccountStatusAutomationName, Mode=OneWay}"
                     FontSize="12"
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                     Text="{x:Bind ViewModel.AccountStatusText, Mode=OneWay}"
@@ -137,22 +139,38 @@
             </NavigationView.AutoSuggestBox>
 
             <NavigationView.MenuItems>
-                <NavigationViewItem x:Uid="NavTunnels" Content="Tunnels" Tag="tunnels">
+                <NavigationViewItem
+                    x:Uid="NavTunnels"
+                    AutomationProperties.AutomationId="NavTunnels"
+                    Content="Tunnels"
+                    Tag="tunnels">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE774;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem x:Uid="NavSessions" Content="Active Sessions" Tag="sessions">
+                <NavigationViewItem
+                    x:Uid="NavSessions"
+                    AutomationProperties.AutomationId="NavSessions"
+                    Content="Active Sessions"
+                    Tag="sessions">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE839;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem x:Uid="NavAccount" Content="Account" Tag="account">
+                <NavigationViewItem
+                    x:Uid="NavAccount"
+                    AutomationProperties.AutomationId="NavAccount"
+                    Content="Account"
+                    Tag="account">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE77B;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem x:Uid="NavDiagnostics" Content="Quotas &amp; Logs" Tag="diagnostics">
+                <NavigationViewItem
+                    x:Uid="NavDiagnostics"
+                    AutomationProperties.AutomationId="NavDiagnostics"
+                    Content="Quotas &amp; Logs"
+                    Tag="diagnostics">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE9D9;" />
                     </NavigationViewItem.Icon>
@@ -160,7 +178,11 @@
             </NavigationView.MenuItems>
 
             <NavigationView.FooterMenuItems>
-                <NavigationViewItem x:Uid="NavSettings" Content="Settings" Tag="settings">
+                <NavigationViewItem
+                    x:Uid="NavSettings"
+                    AutomationProperties.AutomationId="NavSettings"
+                    Content="Settings"
+                    Tag="settings">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE713;" />
                     </NavigationViewItem.Icon>

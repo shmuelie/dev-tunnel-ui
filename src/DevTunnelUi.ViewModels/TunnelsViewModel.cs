@@ -267,6 +267,7 @@ public sealed partial class TunnelsViewModel : AsyncPageViewModelBase
 
         EmptyListText = "No tunnels found. Sign in or create a tunnel.";
         IsEmptyList = true;
+        IsSignedOut = !authService.CurrentAccount.IsSignedIn;
         DetailTitle = string.Empty;
         DetailMeta = string.Empty;
         DetailClusterText = string.Empty;
@@ -302,6 +303,9 @@ public sealed partial class TunnelsViewModel : AsyncPageViewModelBase
 
     [ObservableProperty]
     public partial bool IsEmptyList { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsSignedOut { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSelection))]
@@ -391,7 +395,19 @@ public sealed partial class TunnelsViewModel : AsyncPageViewModelBase
         HasPorts = false;
         HasAccessRules = false;
         IsEmptyList = true;
-        EmptyListText = "Not signed in. Open the Account tab to sign in with Microsoft or GitHub.";
+        IsSignedOut = true;
+        EmptyListText = "Not signed in. Sign in with Microsoft or GitHub to manage your Dev Tunnels.";
+    }
+
+    protected override void OnAccountSessionChanged(AccountSessionChangedMessage message)
+    {
+        IsSignedOut = !message.IsSignedIn;
+    }
+
+    [RelayCommand]
+    private void OpenAccount()
+    {
+        Messenger.Send(new NavigateMessage("account"));
     }
 
     partial void OnSearchQueryChanged(string value) => ApplyFilter();
@@ -431,12 +447,14 @@ public sealed partial class TunnelsViewModel : AsyncPageViewModelBase
                 if (!refreshed.IsSignedIn)
                 {
                     allTunnels = [];
+                    IsSignedOut = true;
                     ApplyFilter();
-                    EmptyListText = "Not signed in. Open the Account tab to sign in with Microsoft or GitHub.";
+                    EmptyListText = "Not signed in. Sign in with Microsoft or GitHub to manage your Dev Tunnels.";
                     return false;
                 }
             }
 
+            IsSignedOut = false;
             IReadOnlyList<Tunnel> tunnels = await managementService.ListTunnelsAsync(
                 ownedTunnelsOnly: OwnedOnly,
                 cancellationToken: cancellationToken);
@@ -464,6 +482,16 @@ public sealed partial class TunnelsViewModel : AsyncPageViewModelBase
     [RelayCommand]
     private async Task CreateTunnelAsync()
     {
+        if (!authService.CurrentAccount.IsSignedIn)
+        {
+            Messenger.Send(new BannerMessage(
+                "Sign in required",
+                "Sign in on the Account tab before creating a tunnel.",
+                BannerSeverity.Informational,
+                ShowAccountAction: true));
+            return;
+        }
+
         try
         {
             IReadOnlyList<ClusterDetails> clusters = [];
@@ -509,21 +537,31 @@ public sealed partial class TunnelsViewModel : AsyncPageViewModelBase
     [RelayCommand]
     private async Task QuickHostAsync()
     {
-        QuickHostResult? result = await dialogService.ShowQuickHostAsync(settingsStore.Current.DefaultPortProtocol);
-        if (result is null)
+        if (!authService.CurrentAccount.IsSignedIn)
         {
+            Messenger.Send(new BannerMessage(
+                "Sign in required",
+                "Sign in on the Account tab before hosting a tunnel.",
+                BannerSeverity.Informational,
+                ShowAccountAction: true));
             return;
         }
 
-        if (result.Ports.Length == 0)
-        {
-            Messenger.Send(new BannerMessage("Invalid ports", "Enter at least one valid port number (1-65535).", BannerSeverity.Warning));
-            return;
-        }
-
-        IsBusy = true;
         try
         {
+            QuickHostResult? result = await dialogService.ShowQuickHostAsync(settingsStore.Current.DefaultPortProtocol);
+            if (result is null)
+            {
+                return;
+            }
+
+            if (result.Ports.Length == 0)
+            {
+                Messenger.Send(new BannerMessage("Invalid ports", "Enter at least one valid port number (1-65535).", BannerSeverity.Warning));
+                return;
+            }
+
+            IsBusy = true;
             TunnelSessionSnapshot snap = await sessionManager.QuickHostAsync(
                 result.Ports,
                 result.Protocol,
@@ -763,15 +801,15 @@ public sealed partial class TunnelsViewModel : AsyncPageViewModelBase
 
     private async Task PromptConnectAsync(string? tunnelId, string? clusterId)
     {
-        ConnectTunnelResult? result = await dialogService.ShowConnectTunnelAsync(tunnelId, clusterId);
-        if (result is null || string.IsNullOrWhiteSpace(result.TunnelId))
-        {
-            return;
-        }
-
-        IsBusy = true;
         try
         {
+            ConnectTunnelResult? result = await dialogService.ShowConnectTunnelAsync(tunnelId, clusterId);
+            if (result is null || string.IsNullOrWhiteSpace(result.TunnelId))
+            {
+                return;
+            }
+
+            IsBusy = true;
             TunnelSessionSnapshot snap = await sessionManager.StartConnectingAsync(
                 result.TunnelId,
                 result.ClusterId,

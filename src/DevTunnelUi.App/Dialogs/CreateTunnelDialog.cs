@@ -47,9 +47,13 @@ public sealed partial class CreateTunnelDialog : ContentDialog
         {
             Header = "Cluster",
             HorizontalAlignment = HorizontalAlignment.Stretch,
-            ItemsSource = viewModel.ClusterChoices.Select(c => c.DisplayName).ToArray(),
-            SelectedIndex = viewModel.SelectedClusterIndex,
         };
+        foreach (ClusterChoice choice in viewModel.ClusterChoices)
+        {
+            clusterCombo.Items.Add(new ComboBoxItem { Content = choice.DisplayName });
+        }
+
+        clusterCombo.SelectedIndex = viewModel.SelectedClusterIndex;
         clusterCombo.SelectionChanged += (_, _) => viewModel.SelectedClusterIndex = clusterCombo.SelectedIndex;
 
         NumberBox expirationHoursBox = new()
@@ -68,9 +72,13 @@ public sealed partial class CreateTunnelDialog : ContentDialog
         {
             Header = "Initial port protocol",
             HorizontalAlignment = HorizontalAlignment.Stretch,
-            ItemsSource = viewModel.ProtocolChoices,
-            SelectedIndex = viewModel.SelectedProtocolIndex,
         };
+        foreach (string choice in viewModel.ProtocolChoices)
+        {
+            protocolCombo.Items.Add(new ComboBoxItem { Content = choice });
+        }
+
+        protocolCombo.SelectedIndex = viewModel.SelectedProtocolIndex;
         protocolCombo.SelectionChanged += (_, _) => viewModel.SelectedProtocolIndex = protocolCombo.SelectedIndex;
 
         ToggleSwitch anonymousToggle = new() { Header = "Allow anonymous connect access", IsOn = viewModel.AllowAnonymous };
