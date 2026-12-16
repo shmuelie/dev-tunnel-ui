@@ -289,6 +289,17 @@ foreach ($arch in $arches) {
         $destSym = Join-Path $msixOutRoot "DevTunnelUi_$arch.appxsym"
         New-AppxSym -PdbPath $pdb -DestinationPath $destSym
         Write-Host "  -> $destSym"
+
+        $verifyScript = Join-Path $PSScriptRoot 'Verify-Msix.ps1'
+        if (Test-Path -LiteralPath $verifyScript -PathType Leaf) {
+            & $verifyScript -MsixPath $destMsix -AppxSymPath $destSym -WorkspaceRoot $repoRoot
+        }
+    }
+    else {
+        $verifyScript = Join-Path $PSScriptRoot 'Verify-Msix.ps1'
+        if (Test-Path -LiteralPath $verifyScript -PathType Leaf) {
+            & $verifyScript -MsixPath $destMsix -WorkspaceRoot $repoRoot
+        }
     }
 }
 
