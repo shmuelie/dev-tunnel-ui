@@ -5,8 +5,8 @@
 
   <ItemGroup>
     <!-- Official Microsoft Dev Tunnels SDK (https://www.nuget.org/profiles/DevTunnelsTeam) -->
-    <PackageVersion Include="Microsoft.DevTunnels.Contracts" Version="1.3.85" />
-    <PackageVersion Include="Microsoft.DevTunnels.Management" Version="1.3.85" />
+    <PackageVersion Include="Microsoft.DevTunnels.Contracts" Version="1.3.87" />
+    <PackageVersion Include="Microsoft.DevTunnels.Management" Version="1.3.87" />
     <PackageVersion Include="Microsoft.DevTunnels.Connections" Version="1.3.85" />
 
     <!-- MSAL + Windows Account Manager (WAM) + DPAPI token cache -->
