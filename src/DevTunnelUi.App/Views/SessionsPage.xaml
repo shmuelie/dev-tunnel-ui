@@ -2,16 +2,24 @@
     x:Class="DevTunnelUi.App.Views.SessionsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ani="using:CommunityToolkit.WinUI.Animations"
     xmlns:conv="using:DevTunnelUi.App.Converters"
+    xmlns:ctk="using:CommunityToolkit.WinUI.Controls"
     xmlns:vm="using:DevTunnelUi.ViewModels">
 
     <Grid RowSpacing="12">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <Grid Grid.Row="0">
+        <Grid Grid.Row="0" ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
             <StackPanel Spacing="2">
                 <TextBlock
                     x:Uid="SessionsHeader"
@@ -21,23 +29,55 @@
                 <TextBlock
                     x:Uid="SessionsSubtitle"
                     Style="{StaticResource SubtleLabelStyle}"
-                    Text="In-process Dev Tunnel hosts and client connections keep running while minimized to the system tray." />
+                    Text="In-process Dev Tunnel hosts and client connections keep running while minimized to the system tray."
+                    TextWrapping="Wrap" />
             </StackPanel>
 
-            <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center" Orientation="Horizontal" Spacing="8">
+            <ctk:WrapPanel
+                Grid.Column="1"
+                VerticalAlignment="Center"
+                HorizontalSpacing="8"
+                VerticalSpacing="8">
                 <Button Command="{x:Bind ViewModel.QuickHostCommand}" Content="Quick Host..." Style="{StaticResource AccentButtonStyle}" />
                 <Button Command="{x:Bind ViewModel.ConnectCommand}" Content="Connect to Tunnel..." />
                 <Button Command="{x:Bind ViewModel.StopAllCommand}" Content="Stop All" />
-            </StackPanel>
+            </ctk:WrapPanel>
         </Grid>
 
-        <Grid Grid.Row="1">
+        <!-- Fluid Session Summary Strip -->
+        <ctk:WrapPanel
+            Grid.Row="1"
+            HorizontalSpacing="12"
+            VerticalSpacing="12">
+            <Border Width="180" Padding="14,10" Style="{StaticResource CardBorderStyle}">
+                <StackPanel Spacing="2">
+                    <TextBlock Style="{StaticResource SubtleLabelStyle}" Text="Hosted Tunnels" />
+                    <TextBlock FontSize="22" FontWeight="SemiBold" Text="{x:Bind ViewModel.ActiveHostCount, Mode=OneWay}" />
+                </StackPanel>
+            </Border>
+            <Border Width="180" Padding="14,10" Style="{StaticResource CardBorderStyle}">
+                <StackPanel Spacing="2">
+                    <TextBlock Style="{StaticResource SubtleLabelStyle}" Text="Client Connections" />
+                    <TextBlock FontSize="22" FontWeight="SemiBold" Text="{x:Bind ViewModel.ActiveClientCount, Mode=OneWay}" />
+                </StackPanel>
+            </Border>
+            <Border Width="180" Padding="14,10" Style="{StaticResource CardBorderStyle}">
+                <StackPanel Spacing="2">
+                    <TextBlock Style="{StaticResource SubtleLabelStyle}" Text="Forwarded Ports" />
+                    <TextBlock FontSize="22" FontWeight="SemiBold" Text="{x:Bind ViewModel.TotalForwardedPortCount, Mode=OneWay}" />
+                </StackPanel>
+            </Border>
+        </ctk:WrapPanel>
+
+        <Grid Grid.Row="2">
             <TextBlock
                 x:Uid="SessionsEmpty"
                 HorizontalAlignment="Center"
                 VerticalAlignment="Center"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                 Text="No active hosted or connected sessions. Use Quick Host, Connect, or start hosting from the Tunnels page."
+                TextAlignment="Center"
+                TextWrapping="Wrap"
                 Visibility="{x:Bind conv:XamlBind.Collapsed(ViewModel.HasSessions), Mode=OneWay}" />
 
             <ScrollViewer Visibility="{x:Bind conv:XamlBind.Visible(ViewModel.HasSessions), Mode=OneWay}">
@@ -48,6 +88,10 @@
                     <ItemsRepeater.ItemTemplate>
                         <DataTemplate x:DataType="vm:SessionItemViewModel">
                             <Border Style="{StaticResource CardBorderStyle}">
+                                <ani:Implicit.ShowAnimations>
+                                    <ani:OpacityAnimation Duration="0:0:0.22" From="0" To="1" />
+                                    <ani:TranslationAnimation Duration="0:0:0.22" From="0,10,0" To="0,0,0" />
+                                </ani:Implicit.ShowAnimations>
                                 <StackPanel Spacing="8">
                                     <Grid>
                                         <Grid.ColumnDefinitions>

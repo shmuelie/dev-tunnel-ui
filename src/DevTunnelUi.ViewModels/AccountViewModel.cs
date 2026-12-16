@@ -236,7 +236,9 @@ public sealed partial class AccountViewModel : ObservableObject
     public async Task SwitchEnvironmentAsync(DevTunnelEnvironment environment)
     {
         authService.Configure(environment, settingsStore.Current.ShareCliTokenCache);
-        await settingsStore.SaveAsync(settingsStore.Current with { Environment = environment });
+        AppSettings updated = settingsStore.Current with { Environment = environment };
+        await settingsStore.SaveAsync(updated);
+        messenger.Send(new SettingsChangedMessage(updated));
         ServiceUriText = $"Endpoint: {environment.GetServiceProperties().ServiceUri}";
         await authService.RefreshCurrentAccountAsync();
     }

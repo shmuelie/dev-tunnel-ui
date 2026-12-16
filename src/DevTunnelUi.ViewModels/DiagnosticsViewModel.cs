@@ -44,7 +44,7 @@ public sealed partial class ClusterItemViewModel : ObservableObject
     public partial string DisplayText { get; set; }
 }
 
-public sealed partial class DiagnosticsViewModel : ObservableObject
+public sealed partial class DiagnosticsViewModel : AsyncPageViewModelBase
 {
     private static readonly TraceEventType[] LevelValues =
     [
@@ -58,8 +58,6 @@ public sealed partial class DiagnosticsViewModel : ObservableObject
     private readonly IDevTunnelManagementService managementService;
     private readonly TraceSourceRingBuffer traceBuffer;
     private readonly IClipboardLauncher clipboard;
-    private readonly IUiDispatcher dispatcher;
-    private readonly IMessenger messenger;
 
     private bool subscribed;
 
@@ -69,16 +67,16 @@ public sealed partial class DiagnosticsViewModel : ObservableObject
         TraceSourceRingBuffer traceBuffer,
         IClipboardLauncher clipboard,
         IUiDispatcher dispatcher,
-        IMessenger messenger)
+        IMessenger messenger,
+        TimeProvider? timeProvider = null)
+        : base(dispatcher, messenger, timeProvider)
     {
         this.authService = authService;
         this.managementService = managementService;
         this.traceBuffer = traceBuffer;
         this.clipboard = clipboard;
-        this.dispatcher = dispatcher;
-        this.messenger = messenger;
 
-        QuotasEmptyText = "Click Refresh to load limits.";
+        QuotasEmptyText = "Loading account limits...";
         ShowQuotasEmpty = true;
         RecommendedClusterText = string.Empty;
         SelectedLevelIndex = 0;
@@ -95,9 +93,6 @@ public sealed partial class DiagnosticsViewModel : ObservableObject
 
     public ObservableCollection<QuotaItemViewModel> Quotas { get; } = [];
     public ObservableCollection<ClusterItemViewModel> Clusters { get; } = [];
-
-    [ObservableProperty]
-    public partial bool IsBusy { get; set; }
 
     [ObservableProperty]
     public partial string QuotasEmptyText { get; set; }
@@ -119,7 +114,7 @@ public sealed partial class DiagnosticsViewModel : ObservableObject
             ? LevelValues[SelectedLevelIndex]
             : TraceEventType.Verbose;
 
-    public async Task ActivateAsync()
+    protected override void OnActivated()
     {
         if (!subscribed)
         {
@@ -128,10 +123,9 @@ public sealed partial class DiagnosticsViewModel : ObservableObject
         }
 
         RefreshLogText();
-        await RefreshCommand.ExecuteAsync(null);
     }
 
-    public void Deactivate()
+    protected override void OnDeactivated()
     {
         if (subscribed)
         {
@@ -140,22 +134,32 @@ public sealed partial class DiagnosticsViewModel : ObservableObject
         }
     }
 
+    protected override void OnSignedOut()
+    {
+        base.OnSignedOut();
+        Quotas.Clear();
+        QuotasEmptyText = "Sign in to view account quotas.";
+        ShowQuotasEmpty = true;
+    }
+
     partial void OnSelectedLevelIndexChanged(int value)
     {
         RefreshLogText();
     }
 
-    [RelayCommand]
-    public async Task RefreshAsync()
+    protected override async Task<bool> LoadDataAsync(CancellationToken cancellationToken)
     {
-        IsBusy = true;
         try
         {
-            IReadOnlyList<ClusterDetails> clusters = await managementService.ListClustersAsync();
+            IReadOnlyList<ClusterDetails> clusters = await managementService.ListClustersAsync(cancellationToken);
             ClusterRecommendationResponse? rec = null;
             try
             {
-                rec = await managementService.GetClusterRecommendationsAsync();
+                rec = await managementService.GetClusterRecommendationsAsync(cancellationToken: cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
             }
             catch
             {
@@ -178,10 +182,10 @@ public sealed partial class DiagnosticsViewModel : ObservableObject
             {
                 QuotasEmptyText = "Sign in to view account quotas.";
                 ShowQuotasEmpty = true;
-                return;
+                return true;
             }
 
-            IReadOnlyList<QuotaSummary> limits = await managementService.ListUserLimitsAsync();
+            IReadOnlyList<QuotaSummary> limits = await managementService.ListUserLimitsAsync(cancellationToken);
             foreach (QuotaSummary quota in limits)
             {
                 Quotas.Add(new QuotaItemViewModel(quota));
@@ -192,14 +196,17 @@ public sealed partial class DiagnosticsViewModel : ObservableObject
             {
                 QuotasEmptyText = "No quota limits reported.";
             }
+
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
         }
         catch (Exception ex)
         {
-            messenger.Send(new BannerMessage("Diagnostics refresh failed", ex.Message, BannerSeverity.Warning));
-        }
-        finally
-        {
-            IsBusy = false;
+            Messenger.Send(new BannerMessage("Diagnostics refresh failed", ex.Message, BannerSeverity.Warning));
+            return false;
         }
     }
 
@@ -207,7 +214,7 @@ public sealed partial class DiagnosticsViewModel : ObservableObject
     private void CopyLogs()
     {
         clipboard.CopyText(traceBuffer.ExportText(SelectedMinimumLevel));
-        messenger.Send(new BannerMessage("Logs copied", "Trace log copied to clipboard.", BannerSeverity.Success));
+        Messenger.Send(new BannerMessage("Logs copied", "Trace log copied to clipboard.", BannerSeverity.Success));
     }
 
     [RelayCommand]
@@ -218,7 +225,7 @@ public sealed partial class DiagnosticsViewModel : ObservableObject
     }
 
     private void OnTraceEntryAdded(object? sender, TraceLogEntry e) =>
-        dispatcher.TryEnqueue(RefreshLogText);
+        Dispatcher.TryEnqueue(RefreshLogText);
 
     private void RefreshLogText()
     {

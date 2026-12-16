@@ -6,9 +6,9 @@ DevTunnel UI is a native **WinUI 3 + System Tray** companion for Microsoft Dev T
 
 ## Solution Layout
 
-- `src/DevTunnelUi.Core/` — Auth (MSAL WAM + GitHub device code + direct token), `TunnelManagementClient` wrapper, in-process Host/Client session supervisor, settings persistence, and `TraceSource` diagnostics. Must remain WinUI-free and `<IsAotCompatible>true</IsAotCompatible>`.
-- `src/DevTunnelUi.ViewModels/` — WinUI-free `CommunityToolkit.Mvvm` ViewModels (C# 14 `partial` `[ObservableProperty]`, `[RelayCommand]`, explicit `IMessenger` registration, zero-reflection `ValidatableDialogViewModel`). Must remain `<IsAotCompatible>true</IsAotCompatible>`.
-- `src/DevTunnelUi.App/` — WinUI 3 single-project MSIX app (`PublishAot=true` / `PublishTrimmed=true` in `Release`, JIT in `Debug`), Mica UI with compiled `{x:Bind}`, `H.NotifyIcon.WinUI` system tray, single-instance activation, StartupTask, and Windows App SDK toast notifications.
+- `src/DevTunnelUi.Core/` — Auth (MSAL WAM + GitHub device code + direct token), `TunnelManagementClient` wrapper, in-process Host/Client session supervisor, settings persistence, and `TraceSource` diagnostics. Must remain WinUI-free with `<IsAotCompatible>true</IsAotCompatible>`, `<EnableAotAnalyzer>true</EnableAotAnalyzer>`, and `<EnableTrimAnalyzer>true</EnableTrimAnalyzer>`.
+- `src/DevTunnelUi.ViewModels/` — WinUI-free `CommunityToolkit.Mvvm` ViewModels (C# 14 `partial` `[ObservableProperty]`, `[RelayCommand]`, `AsyncPageViewModelBase` 2-minute TTL caching + `SemaphoreSlim` deduplication, explicit `IMessenger` registration, zero-reflection `ValidatableDialogViewModel`). Must remain AOT- and trim-analyzer clean.
+- `src/DevTunnelUi.App/` — WinUI 3 single-project MSIX app (`PublishAot=true` / `PublishTrimmed=true` in `Release`, JIT in `Debug`, AOT/trim analyzers enabled), extended Mica title bar with compiled `{x:Bind}`, AOT-safe `CommunityToolkit.WinUI.*` controls (`SettingsControls`, `Sizers`, `Primitives`, `Segmented`, `MetadataControl`, `Extensions`, `Animations`, `Helpers`), `H.NotifyIcon.WinUI` system tray, single-instance activation, StartupTask, and Windows App SDK toast notifications.
 - `tests/DevTunnelUi.Tests/` — xUnit v3 unit tests covering `Core` and `ViewModels` (do not add a project reference to `DevTunnelUi.App`).
 - `packaging/Build-Msix.ps1` — Builds `x64` / `arm64` MSIX packages, publish-PDB `.appxsym` archives, and `.msixbundle`.
 
@@ -28,6 +28,6 @@ dotnet test tests\DevTunnelUi.Tests\DevTunnelUi.Tests.csproj -p:Platform=x64 -c 
 
 ## Engineering Rules
 
-- **Native AOT**: Use `System.Text.Json` source generation (`JsonSerializerContext`) and generic `JsonStringEnumConverter<TEnum>`. Avoid reflection-based validation or `ObservableRecipient.IsActive`. Mark all WinRT/WinUI subclasses `partial` to avoid `CsWinRT1028`.
+- **Native AOT**: Use `System.Text.Json` source generation (`JsonSerializerContext`) and generic `JsonStringEnumConverter<TEnum>`. Avoid reflection-based validation (`ObservableValidator` / `DataAnnotations`), `ObservableRecipient.IsActive`, `AdvancedCollectionView`, `{Binding}`, and `DisplayMemberPath` (use `{x:Bind}`, typed `DataTemplate`, and `Segmented.SelectionChanged` / typed ViewModel properties instead). Avoid `CommunityToolkit.Labs.WinUI.*` pre-release packages that target older TFMs or require non-NuGet.org feeds. Mark all WinRT/WinUI subclasses `partial` to avoid `CsWinRT1028`.
 - **MSIX packaging**: `DevTunnelUi.App` requires Visual Studio MSBuild (not `dotnet msbuild`) for MSIX packaging tasks. Use `packaging/Build-Msix.ps1` for Release Native AOT builds so `vcvarsall.bat` (`amd64` / `amd64_arm64`) and real publish-dir `.appxsym` PDBs are handled consistently.
 - **Central package versions**: All NuGet versions are managed in `Directory.Packages.props`.

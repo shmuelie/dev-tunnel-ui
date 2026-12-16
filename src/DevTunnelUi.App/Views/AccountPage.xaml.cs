@@ -1,7 +1,7 @@
 using DevTunnelUi.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Navigation;
 
 namespace DevTunnelUi.App.Views;
 
@@ -11,20 +11,19 @@ public sealed partial class AccountPage : Page
     {
         ViewModel = App.Services.GetRequiredService<AccountViewModel>();
         InitializeComponent();
-
-        Loaded += AccountPage_Loaded;
-        Unloaded += AccountPage_Unloaded;
     }
 
     public AccountViewModel ViewModel { get; }
 
-    private void AccountPage_Loaded(object sender, RoutedEventArgs e)
+    protected override void OnNavigatedTo(NavigationEventArgs e)
     {
+        base.OnNavigatedTo(e);
         ViewModel.Activate();
     }
 
-    private void AccountPage_Unloaded(object sender, RoutedEventArgs e)
+    protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
+        base.OnNavigatedFrom(e);
         ViewModel.Deactivate();
     }
 }

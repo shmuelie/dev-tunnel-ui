@@ -1,7 +1,7 @@
 using DevTunnelUi.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Navigation;
 
 namespace DevTunnelUi.App.Views;
 
@@ -11,20 +11,19 @@ public sealed partial class SessionsPage : Page
     {
         ViewModel = App.Services.GetRequiredService<SessionsViewModel>();
         InitializeComponent();
-
-        Loaded += SessionsPage_Loaded;
-        Unloaded += SessionsPage_Unloaded;
     }
 
     public SessionsViewModel ViewModel { get; }
 
-    private void SessionsPage_Loaded(object sender, RoutedEventArgs e)
+    protected override void OnNavigatedTo(NavigationEventArgs e)
     {
+        base.OnNavigatedTo(e);
         ViewModel.Activate();
     }
 
-    private void SessionsPage_Unloaded(object sender, RoutedEventArgs e)
+    protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
+        base.OnNavigatedFrom(e);
         ViewModel.Deactivate();
     }
 }

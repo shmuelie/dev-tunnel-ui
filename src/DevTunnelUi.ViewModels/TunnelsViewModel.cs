@@ -174,7 +174,7 @@ public sealed partial class AccessRuleItemViewModel : ObservableObject
     private Task RemoveAsync() => onRemove(Index);
 }
 
-public sealed partial class TunnelsViewModel : ObservableObject
+public sealed partial class TunnelsViewModel : AsyncPageViewModelBase
 {
     private readonly IDevTunnelAuthService authService;
     private readonly IDevTunnelManagementService managementService;
@@ -182,8 +182,6 @@ public sealed partial class TunnelsViewModel : ObservableObject
     private readonly IAppSettingsStore settingsStore;
     private readonly IDialogService dialogService;
     private readonly IClipboardLauncher clipboard;
-    private readonly IUiDispatcher dispatcher;
-    private readonly IMessenger messenger;
 
     private List<Tunnel> allTunnels = [];
     private string? preferredTunnelId;
@@ -199,7 +197,9 @@ public sealed partial class TunnelsViewModel : ObservableObject
         IDialogService dialogService,
         IClipboardLauncher clipboard,
         IUiDispatcher dispatcher,
-        IMessenger messenger)
+        IMessenger messenger,
+        TimeProvider? timeProvider = null)
+        : base(dispatcher, messenger, timeProvider)
     {
         this.authService = authService;
         this.managementService = managementService;
@@ -207,8 +207,6 @@ public sealed partial class TunnelsViewModel : ObservableObject
         this.settingsStore = settingsStore;
         this.dialogService = dialogService;
         this.clipboard = clipboard;
-        this.dispatcher = dispatcher;
-        this.messenger = messenger;
 
         SearchQuery = string.Empty;
         suppressOwnedOnlyReload = true;
@@ -219,10 +217,16 @@ public sealed partial class TunnelsViewModel : ObservableObject
         IsEmptyList = true;
         DetailTitle = string.Empty;
         DetailMeta = string.Empty;
+        DetailClusterText = string.Empty;
+        DetailLabelsText = string.Empty;
+        DetailExpiresText = string.Empty;
+        DetailConnectionsText = string.Empty;
         DetailDescription = string.Empty;
         HostButtonText = "Start Hosting";
         PinButtonText = "Pin to Tray";
     }
+
+    protected override bool RequiresAuthentication => true;
 
     public ObservableCollection<TunnelItemViewModel> FilteredTunnels { get; } = [];
     public ObservableCollection<PortItemViewModel> Ports { get; } = [];
@@ -232,10 +236,14 @@ public sealed partial class TunnelsViewModel : ObservableObject
     public partial string SearchQuery { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ScopeFilterTag))]
     public partial bool OwnedOnly { get; set; }
 
-    [ObservableProperty]
-    public partial bool IsBusy { get; set; }
+    public string ScopeFilterTag
+    {
+        get => OwnedOnly ? "owned" : "all";
+        set => OwnedOnly = !string.Equals(value, "all", StringComparison.OrdinalIgnoreCase);
+    }
 
     [ObservableProperty]
     public partial string EmptyListText { get; set; }
@@ -264,6 +272,18 @@ public sealed partial class TunnelsViewModel : ObservableObject
     public partial string DetailMeta { get; set; }
 
     [ObservableProperty]
+    public partial string DetailClusterText { get; set; }
+
+    [ObservableProperty]
+    public partial string DetailLabelsText { get; set; }
+
+    [ObservableProperty]
+    public partial string DetailExpiresText { get; set; }
+
+    [ObservableProperty]
+    public partial string DetailConnectionsText { get; set; }
+
+    [ObservableProperty]
     public partial string DetailDescription { get; set; }
 
     [ObservableProperty]
@@ -278,26 +298,48 @@ public sealed partial class TunnelsViewModel : ObservableObject
     [ObservableProperty]
     public partial bool HasAccessRules { get; set; }
 
-    public async Task ActivateAsync()
+    protected override void OnActivated()
     {
         if (!subscribed)
         {
             sessionManager.SessionsChanged += OnSessionsChanged;
-            authService.AccountChanged += OnAccountChanged;
             subscribed = true;
         }
-
-        await RefreshAsync();
     }
 
-    public void Deactivate()
+    protected override void OnDeactivated()
     {
         if (subscribed)
         {
             sessionManager.SessionsChanged -= OnSessionsChanged;
-            authService.AccountChanged -= OnAccountChanged;
             subscribed = false;
         }
+    }
+
+    protected override Task<bool> HandleNavigationParameterAsync(object? parameter, CancellationToken cancellationToken)
+    {
+        if (parameter is string query)
+        {
+            SearchQuery = query.Trim();
+        }
+
+        return Task.FromResult(false);
+    }
+
+    protected override void OnSignedOut()
+    {
+        base.OnSignedOut();
+        allTunnels = [];
+        preferredTunnelId = null;
+        preferredClusterId = null;
+        SelectedTunnel = null;
+        FilteredTunnels.Clear();
+        Ports.Clear();
+        AccessRules.Clear();
+        HasPorts = false;
+        HasAccessRules = false;
+        IsEmptyList = true;
+        EmptyListText = "Not signed in. Open the Account tab to sign in with Microsoft or GitHub.";
     }
 
     partial void OnSearchQueryChanged(string value) => ApplyFilter();
@@ -306,6 +348,7 @@ public sealed partial class TunnelsViewModel : ObservableObject
     {
         if (!suppressOwnedOnlyReload)
         {
+            InvalidateCache();
             _ = RefreshCommand.ExecuteAsync(null);
         }
     }
@@ -326,25 +369,25 @@ public sealed partial class TunnelsViewModel : ObservableObject
         _ = RenderDetailAsync(value.Tunnel);
     }
 
-    [RelayCommand]
-    public async Task RefreshAsync()
+    protected override async Task<bool> LoadDataAsync(CancellationToken cancellationToken)
     {
-        IsBusy = true;
         try
         {
             if (!authService.CurrentAccount.IsSignedIn)
             {
-                AccountInfo refreshed = await authService.RefreshCurrentAccountAsync();
+                AccountInfo refreshed = await authService.RefreshCurrentAccountAsync(cancellationToken);
                 if (!refreshed.IsSignedIn)
                 {
                     allTunnels = [];
                     ApplyFilter();
                     EmptyListText = "Not signed in. Open the Account tab to sign in with Microsoft or GitHub.";
-                    return;
+                    return false;
                 }
             }
 
-            IReadOnlyList<Tunnel> tunnels = await managementService.ListTunnelsAsync(ownedTunnelsOnly: OwnedOnly);
+            IReadOnlyList<Tunnel> tunnels = await managementService.ListTunnelsAsync(
+                ownedTunnelsOnly: OwnedOnly,
+                cancellationToken: cancellationToken);
             allTunnels = [.. tunnels];
             ApplyFilter();
 
@@ -352,14 +395,17 @@ public sealed partial class TunnelsViewModel : ObservableObject
             {
                 await RenderDetailAsync(SelectedTunnel.Tunnel);
             }
+
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
         }
         catch (Exception ex)
         {
-            messenger.Send(new BannerMessage("Failed to list tunnels", ex.Message, BannerSeverity.Error));
-        }
-        finally
-        {
-            IsBusy = false;
+            Messenger.Send(new BannerMessage("Failed to list tunnels", ex.Message, BannerSeverity.Error));
+            return false;
         }
     }
 
@@ -394,12 +440,13 @@ public sealed partial class TunnelsViewModel : ObservableObject
             Tunnel created = await managementService.CreateTunnelAsync(request);
             preferredTunnelId = created.TunnelId;
             preferredClusterId = created.ClusterId;
+            InvalidateCache();
             await RefreshAsync();
-            messenger.Send(new BannerMessage("Tunnel created", $"{created.TunnelId}.{created.ClusterId}", BannerSeverity.Success));
+            Messenger.Send(new BannerMessage("Tunnel created", $"{created.TunnelId}.{created.ClusterId}", BannerSeverity.Success));
         }
         catch (Exception ex)
         {
-            messenger.Send(new BannerMessage("Create tunnel failed", ex.Message, BannerSeverity.Error));
+            Messenger.Send(new BannerMessage("Create tunnel failed", ex.Message, BannerSeverity.Error));
         }
         finally
         {
@@ -418,7 +465,7 @@ public sealed partial class TunnelsViewModel : ObservableObject
 
         if (result.Ports.Length == 0)
         {
-            messenger.Send(new BannerMessage("Invalid ports", "Enter at least one valid port number (1-65535).", BannerSeverity.Warning));
+            Messenger.Send(new BannerMessage("Invalid ports", "Enter at least one valid port number (1-65535).", BannerSeverity.Warning));
             return;
         }
 
@@ -434,12 +481,13 @@ public sealed partial class TunnelsViewModel : ObservableObject
 
             preferredTunnelId = snap.TunnelId;
             preferredClusterId = snap.ClusterId;
-            messenger.Send(new BannerMessage("Quick host started", $"Hosting {snap.DisplayName}", BannerSeverity.Success));
+            Messenger.Send(new BannerMessage("Quick host started", $"Hosting {snap.DisplayName}", BannerSeverity.Success));
+            InvalidateCache();
             await RefreshAsync();
         }
         catch (Exception ex)
         {
-            messenger.Send(new BannerMessage("Quick host failed", ex.Message, BannerSeverity.Error));
+            Messenger.Send(new BannerMessage("Quick host failed", ex.Message, BannerSeverity.Error));
         }
         finally
         {
@@ -470,19 +518,20 @@ public sealed partial class TunnelsViewModel : ObservableObject
             if (IsHostingLocally(tunnel))
             {
                 await sessionManager.StopHostingAsync(tunnel.TunnelId!, tunnel.ClusterId!);
-                messenger.Send(new BannerMessage("Stopped hosting", tunnel.TunnelId!, BannerSeverity.Informational));
+                Messenger.Send(new BannerMessage("Stopped hosting", tunnel.TunnelId!, BannerSeverity.Informational));
             }
             else
             {
                 TunnelSessionSnapshot snap = await sessionManager.StartHostingAsync(tunnel, settingsStore.Current.AutoReconnect);
-                messenger.Send(new BannerMessage("Hosting started", snap.DisplayName, BannerSeverity.Success));
+                Messenger.Send(new BannerMessage("Hosting started", snap.DisplayName, BannerSeverity.Success));
             }
 
+            InvalidateCache();
             await RefreshAsync();
         }
         catch (Exception ex)
         {
-            messenger.Send(new BannerMessage("Host action failed", ex.Message, BannerSeverity.Error));
+            Messenger.Send(new BannerMessage("Host action failed", ex.Message, BannerSeverity.Error));
         }
         finally
         {
@@ -521,7 +570,9 @@ public sealed partial class TunnelsViewModel : ObservableObject
             });
         }
 
-        await settingsStore.SaveAsync(current with { PinnedTunnels = pinned });
+        AppSettings updated = current with { PinnedTunnels = pinned };
+        await settingsStore.SaveAsync(updated);
+        Messenger.Send(new SettingsChangedMessage(updated));
         await RenderDetailAsync(tunnel);
     }
 
@@ -535,7 +586,7 @@ public sealed partial class TunnelsViewModel : ObservableObject
 
         string cmd = $"devtunnel connect {tunnel.TunnelId}.{tunnel.ClusterId}";
         clipboard.CopyText(cmd);
-        messenger.Send(new BannerMessage("Copied CLI command", cmd, BannerSeverity.Success));
+        Messenger.Send(new BannerMessage("Copied CLI command", cmd, BannerSeverity.Success));
     }
 
     [RelayCommand(CanExecute = nameof(HasSelection))]
@@ -557,19 +608,19 @@ public sealed partial class TunnelsViewModel : ObservableObject
             IReadOnlyList<MintedAccessToken> minted = await managementService.MintAccessTokensAsync(tunnel, scopes);
             if (minted.Count == 0)
             {
-                messenger.Send(new BannerMessage("No token returned", "The service did not return an access token.", BannerSeverity.Warning));
+                Messenger.Send(new BannerMessage("No token returned", "The service did not return an access token.", BannerSeverity.Warning));
                 return;
             }
 
             clipboard.CopyText(minted[0].Token);
-            messenger.Send(new BannerMessage(
+            Messenger.Send(new BannerMessage(
                 $"Copied '{minted[0].Scope}' token",
                 minted[0].Expiration is { } exp ? $"Expires {exp.ToLocalTime():g}" : "Copied to clipboard.",
                 BannerSeverity.Success));
         }
         catch (Exception ex)
         {
-            messenger.Send(new BannerMessage("Mint token failed", ex.Message, BannerSeverity.Error));
+            Messenger.Send(new BannerMessage("Mint token failed", ex.Message, BannerSeverity.Error));
         }
     }
 
@@ -603,12 +654,13 @@ public sealed partial class TunnelsViewModel : ObservableObject
             preferredTunnelId = null;
             preferredClusterId = null;
             SelectedTunnel = null;
+            InvalidateCache();
             await RefreshAsync();
-            messenger.Send(new BannerMessage("Tunnel deleted", "The tunnel has been removed.", BannerSeverity.Informational));
+            Messenger.Send(new BannerMessage("Tunnel deleted", "The tunnel has been removed.", BannerSeverity.Informational));
         }
         catch (Exception ex)
         {
-            messenger.Send(new BannerMessage("Delete failed", ex.Message, BannerSeverity.Error));
+            Messenger.Send(new BannerMessage("Delete failed", ex.Message, BannerSeverity.Error));
         }
         finally
         {
@@ -643,12 +695,13 @@ public sealed partial class TunnelsViewModel : ObservableObject
         try
         {
             await managementService.AddAccessRuleAsync(tunnel, input);
+            InvalidateCache();
             await RefreshAsync();
-            messenger.Send(new BannerMessage("Access rule added", "Tunnel access control updated.", BannerSeverity.Success));
+            Messenger.Send(new BannerMessage("Access rule added", "Tunnel access control updated.", BannerSeverity.Success));
         }
         catch (Exception ex)
         {
-            messenger.Send(new BannerMessage("Add rule failed", ex.Message, BannerSeverity.Error));
+            Messenger.Send(new BannerMessage("Add rule failed", ex.Message, BannerSeverity.Error));
         }
         finally
         {
@@ -672,12 +725,12 @@ public sealed partial class TunnelsViewModel : ObservableObject
                 result.ClusterId,
                 result.AccessToken,
                 settingsStore.Current.AutoReconnect);
-            messenger.Send(new BannerMessage("Connected", $"Connected to {snap.DisplayName}", BannerSeverity.Success));
-            messenger.Send(new NavigateMessage("sessions"));
+            Messenger.Send(new BannerMessage("Connected", $"Connected to {snap.DisplayName}", BannerSeverity.Success));
+            Messenger.Send(new NavigateMessage("sessions"));
         }
         catch (Exception ex)
         {
-            messenger.Send(new BannerMessage("Connect failed", ex.Message, BannerSeverity.Error));
+            Messenger.Send(new BannerMessage("Connect failed", ex.Message, BannerSeverity.Error));
         }
         finally
         {
@@ -702,12 +755,13 @@ public sealed partial class TunnelsViewModel : ObservableObject
                 await sessionManager.RefreshHostedPortsAsync(tunnel.TunnelId!, tunnel.ClusterId!);
             }
 
+            InvalidateCache();
             await RefreshAsync();
-            messenger.Send(new BannerMessage("Port saved", "Port configuration updated.", BannerSeverity.Success));
+            Messenger.Send(new BannerMessage("Port saved", "Port configuration updated.", BannerSeverity.Success));
         }
         catch (Exception ex)
         {
-            messenger.Send(new BannerMessage("Save port failed", ex.Message, BannerSeverity.Error));
+            Messenger.Send(new BannerMessage("Save port failed", ex.Message, BannerSeverity.Error));
         }
         finally
         {
@@ -726,12 +780,13 @@ public sealed partial class TunnelsViewModel : ObservableObject
                 await sessionManager.RefreshHostedPortsAsync(tunnel.TunnelId!, tunnel.ClusterId!);
             }
 
+            InvalidateCache();
             await RefreshAsync();
-            messenger.Send(new BannerMessage("Port removed", $"Removed port {portNumber}.", BannerSeverity.Informational));
+            Messenger.Send(new BannerMessage("Port removed", $"Removed port {portNumber}.", BannerSeverity.Informational));
         }
         catch (Exception ex)
         {
-            messenger.Send(new BannerMessage("Remove port failed", ex.Message, BannerSeverity.Error));
+            Messenger.Send(new BannerMessage("Remove port failed", ex.Message, BannerSeverity.Error));
         }
         finally
         {
@@ -745,12 +800,13 @@ public sealed partial class TunnelsViewModel : ObservableObject
         try
         {
             await managementService.RemoveAccessRuleAsync(tunnel, ruleIndex);
+            InvalidateCache();
             await RefreshAsync();
-            messenger.Send(new BannerMessage("Access rule removed", "Tunnel access control updated.", BannerSeverity.Informational));
+            Messenger.Send(new BannerMessage("Access rule removed", "Tunnel access control updated.", BannerSeverity.Informational));
         }
         catch (Exception ex)
         {
-            messenger.Send(new BannerMessage("Remove rule failed", ex.Message, BannerSeverity.Error));
+            Messenger.Send(new BannerMessage("Remove rule failed", ex.Message, BannerSeverity.Error));
         }
         finally
         {
@@ -835,7 +891,13 @@ public sealed partial class TunnelsViewModel : ObservableObject
 
         string exp = tunnel.Expiration is { } dt ? dt.ToLocalTime().ToString("g") : "Default";
         string labels = tunnel.Labels is { Length: > 0 } ? string.Join(", ", tunnel.Labels) : "None";
-        DetailMeta = $"Cluster: {tunnel.ClusterId}  ·  Labels: {labels}  ·  Expires: {exp}  ·  Hosts: {tunnel.Status?.HostConnectionCount?.Current ?? 0}  ·  Clients: {tunnel.Status?.ClientConnectionCount?.Current ?? 0}";
+        ulong hostCount = tunnel.Status?.HostConnectionCount?.Current ?? 0;
+        ulong clientCount = tunnel.Status?.ClientConnectionCount?.Current ?? 0;
+        DetailClusterText = $"Cluster: {tunnel.ClusterId}";
+        DetailLabelsText = $"Labels: {labels}";
+        DetailExpiresText = $"Expires: {exp}";
+        DetailConnectionsText = $"Hosts: {hostCount} · Clients: {clientCount}";
+        DetailMeta = $"{DetailClusterText}  ·  {DetailLabelsText}  ·  {DetailExpiresText}  ·  {DetailConnectionsText}";
         DetailDescription = string.IsNullOrWhiteSpace(tunnel.Description) ? "No description." : tunnel.Description;
 
         HostButtonText = IsHostingLocally(tunnel) ? "Stop Hosting" : "Start Hosting";
@@ -853,7 +915,7 @@ public sealed partial class TunnelsViewModel : ObservableObject
                 port,
                 endpoint,
                 clipboard,
-                messenger,
+                Messenger,
                 p => EditPortAsync(tunnel, p),
                 portNum => DeletePortAsync(tunnel, portNum)));
         }
@@ -877,7 +939,7 @@ public sealed partial class TunnelsViewModel : ObservableObject
             && string.Equals(s.ClusterId, tunnel.ClusterId, StringComparison.OrdinalIgnoreCase));
 
     private void OnSessionsChanged(object? sender, EventArgs e) =>
-        dispatcher.TryEnqueue(() =>
+        Dispatcher.TryEnqueue(() =>
         {
             ApplyFilter();
             if (SelectedTunnel is not null)
@@ -885,12 +947,4 @@ public sealed partial class TunnelsViewModel : ObservableObject
                 _ = RenderDetailAsync(SelectedTunnel.Tunnel);
             }
         });
-
-    private void OnAccountChanged(object? sender, AccountInfo e)
-    {
-        if (e.IsSignedIn)
-        {
-            dispatcher.TryEnqueue(() => _ = RefreshCommand.ExecuteAsync(null));
-        }
-    }
 }

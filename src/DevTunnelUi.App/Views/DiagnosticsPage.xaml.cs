@@ -1,7 +1,7 @@
 using DevTunnelUi.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Navigation;
 
 namespace DevTunnelUi.App.Views;
 
@@ -11,20 +11,19 @@ public sealed partial class DiagnosticsPage : Page
     {
         ViewModel = App.Services.GetRequiredService<DiagnosticsViewModel>();
         InitializeComponent();
-
-        Loaded += DiagnosticsPage_Loaded;
-        Unloaded += DiagnosticsPage_Unloaded;
     }
 
     public DiagnosticsViewModel ViewModel { get; }
 
-    private async void DiagnosticsPage_Loaded(object sender, RoutedEventArgs e)
+    protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
-        await ViewModel.ActivateAsync();
+        base.OnNavigatedTo(e);
+        await ViewModel.OnNavigatedToAsync(e.Parameter);
     }
 
-    private void DiagnosticsPage_Unloaded(object sender, RoutedEventArgs e)
+    protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
-        ViewModel.Deactivate();
+        base.OnNavigatedFrom(e);
+        ViewModel.OnNavigatedFrom();
     }
 }

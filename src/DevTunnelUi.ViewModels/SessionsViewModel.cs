@@ -177,6 +177,15 @@ public sealed partial class SessionsViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(StopAllCommand))]
     public partial bool HasSessions { get; set; }
 
+    [ObservableProperty]
+    public partial int ActiveHostCount { get; set; }
+
+    [ObservableProperty]
+    public partial int ActiveClientCount { get; set; }
+
+    [ObservableProperty]
+    public partial int TotalForwardedPortCount { get; set; }
+
     public void Activate()
     {
         if (!subscribed)
@@ -266,11 +275,28 @@ public sealed partial class SessionsViewModel : ObservableObject
     private void RebuildSessions()
     {
         Sessions.Clear();
+        int hosts = 0;
+        int clients = 0;
+        int ports = 0;
+
         foreach (TunnelSessionSnapshot snapshot in sessionManager.Sessions)
         {
             Sessions.Add(new SessionItemViewModel(snapshot, sessionManager, clipboard, messenger));
+            if (snapshot.Kind == TunnelSessionKind.Host)
+            {
+                hosts++;
+            }
+            else
+            {
+                clients++;
+            }
+
+            ports += snapshot.ForwardedPorts.Count;
         }
 
+        ActiveHostCount = hosts;
+        ActiveClientCount = clients;
+        TotalForwardedPortCount = ports;
         HasSessions = Sessions.Count > 0;
     }
 }

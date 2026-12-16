@@ -1,7 +1,7 @@
 using DevTunnelUi.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Navigation;
 
 namespace DevTunnelUi.App.Views;
 
@@ -11,13 +11,13 @@ public sealed partial class SettingsPage : Page
     {
         ViewModel = App.Services.GetRequiredService<SettingsViewModel>();
         InitializeComponent();
-        Loaded += SettingsPage_Loaded;
     }
 
     public SettingsViewModel ViewModel { get; }
 
-    private async void SettingsPage_Loaded(object sender, RoutedEventArgs e)
+    protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
+        base.OnNavigatedTo(e);
         await ViewModel.LoadCommand.ExecuteAsync(null);
     }
 }

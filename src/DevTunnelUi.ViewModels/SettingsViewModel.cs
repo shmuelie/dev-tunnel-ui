@@ -261,6 +261,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             DefaultPortProtocol = protocol,
         };
         await settingsStore.SaveAsync(next);
+        messenger.Send(new SettingsChangedMessage(next));
     }
 
     private Task UnpinTunnelAsync(PinnedTunnelItemViewModel item) =>
@@ -271,7 +272,9 @@ public sealed partial class SettingsViewModel : ObservableObject
                               && string.Equals(p.ClusterId, item.Entry.ClusterId, StringComparison.OrdinalIgnoreCase)))
                 .ToList();
 
-            await settingsStore.SaveAsync(settingsStore.Current with { PinnedTunnels = next });
+            AppSettings updated = settingsStore.Current with { PinnedTunnels = next };
+            await settingsStore.SaveAsync(updated);
+            messenger.Send(new SettingsChangedMessage(updated));
             SyncPinnedTunnels(next);
         }, "Failed to unpin tunnel");
 

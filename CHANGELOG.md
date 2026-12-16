@@ -2,6 +2,15 @@
 
 All notable changes to DevTunnel UI will be documented in this file.
 
+## [Unreleased]
+
+### Added
+- `AsyncPageViewModelBase` with 2-minute TTL caching, `SemaphoreSlim` in-flight deduplication, cancellable `RefreshCommand`, `LastUpdatedText`, `OnNavigatedTo`/`OnNavigatedFrom` parameterized navigation, and reactive `IMessenger` updates on sign-in/sign-out, settings changes, and network reconnects.
+- Real-time Online/Offline connectivity indicator (`CommunityToolkit.WinUI.Helpers.NetworkHelper`) and automatic active-view refresh on offline-to-online transitions.
+- Custom extended Mica title bar (`ExtendsContentIntoTitleBar`), global `NavigationView.AutoSuggestBox` tunnel search, and reusable `StatusBannerControl`.
+- Native AOT-safe `CommunityToolkit.WinUI.*` (`8.2.251219`) UI upgrades: `SettingsCard` / `SettingsExpander` on Settings & Account, `GridSplitter` resizable panes on Tunnels & Diagnostics, `Segmented` filters (Owned/All tunnels, trace log severity), `WrapPanel` fluid action/summary strips, `MetadataControl`, `DispatcherQueueTimer.Debounce` tunnel filtering, and `Implicit` entrance animations.
+- `EnableAotAnalyzer` and `EnableTrimAnalyzer` across `Core`, `ViewModels`, and `App`.
+
 ## [0.1.0] - 2026-12-14
 
 ### Added

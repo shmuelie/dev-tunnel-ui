@@ -322,4 +322,137 @@ public sealed class ViewModelTests
         public Task<StartupTaskStatusInfo> SetEnabledAsync(bool enable) =>
             Task.FromException<StartupTaskStatusInfo>(new InvalidOperationException("startup denied"));
     }
+
+    private sealed class AdjustableTimeProvider(DateTimeOffset startUtc) : TimeProvider
+    {
+        private DateTimeOffset currentUtc = startUtc;
+
+        public override DateTimeOffset GetUtcNow() => currentUtc;
+
+        public void Advance(TimeSpan delta) => currentUtc += delta;
+    }
+
+    [Fact]
+    public async Task TunnelsViewModel_CachesWithinTtl_DeduplicatesInFlight_AndClearsOnSignOut()
+    {
+        WeakReferenceMessenger messenger = new();
+        FakeAuthService auth = new();
+        FakeTunnelManagementClient fakeMgmt = new();
+        fakeMgmt.Tunnels.Add(new Tunnel
+        {
+            TunnelId = "t-web",
+            ClusterId = "usw2",
+            Name = "web-app",
+            Labels = ["frontend"],
+        });
+
+        FakeManagementClientFactory mgmtFactory = new(fakeMgmt);
+        TraceSourceRingBuffer trace = new();
+        DevTunnelManagementService mgmt = new(mgmtFactory, trace);
+        FakeTunnelConnectionFactory connFactory = new();
+        TunnelSessionManager sessions = new(mgmt, mgmtFactory, connFactory, trace);
+        InMemorySettingsStore settings = new();
+        FakeDialogService dialogs = new();
+        FakeClipboardLauncher clipboard = new();
+        AdjustableTimeProvider clock = new(new DateTimeOffset(2026, 12, 15, 12, 0, 0, TimeSpan.Zero));
+
+        TunnelsViewModel vm = new(auth, mgmt, sessions, settings, dialogs, clipboard, new ImmediateUiDispatcher(), messenger, clock);
+
+        // Initial navigation loads once and populates LastUpdatedText.
+        await vm.OnNavigatedToAsync();
+        Assert.Equal(1, fakeMgmt.ListTunnelsCalls);
+        Assert.True(vm.HasLoadedOnce);
+        Assert.StartsWith("Updated ", vm.LastUpdatedText);
+
+        // Navigating away and back within the 2-minute TTL uses cache.
+        vm.OnNavigatedFrom();
+        clock.Advance(TimeSpan.FromSeconds(90));
+        await vm.OnNavigatedToAsync("frontend");
+        Assert.Equal(1, fakeMgmt.ListTunnelsCalls);
+        Assert.Equal("frontend", vm.SearchQuery);
+        Assert.Single(vm.FilteredTunnels);
+
+        // Advancing past 2-minute TTL triggers a fresh load.
+        clock.Advance(TimeSpan.FromSeconds(45));
+        await vm.OnNavigatedToAsync();
+        Assert.Equal(2, fakeMgmt.ListTunnelsCalls);
+
+        // Concurrent forced refreshes deduplicate via SemaphoreSlim.
+        TaskCompletionSource releaseList = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        fakeMgmt.OnListTunnels = _ => releaseList.Task;
+        Task first = vm.EnsureLoadedAsync(forceRefresh: true);
+        Task second = vm.EnsureLoadedAsync(forceRefresh: true);
+        releaseList.SetResult();
+        await Task.WhenAll(first, second);
+        fakeMgmt.OnListTunnels = null;
+        Assert.Equal(3, fakeMgmt.ListTunnelsCalls);
+
+        // Sign-out message clears cached state immediately.
+        auth.CurrentAccount = AccountInfo.SignedOut;
+        messenger.Send(new AccountSessionChangedMessage(false, DevTunnelEnvironment.Production));
+        Assert.False(vm.HasLoadedOnce);
+        Assert.Empty(vm.FilteredTunnels);
+        Assert.True(vm.IsEmptyList);
+        Assert.Equal(string.Empty, vm.LastUpdatedText);
+
+        // Network reconnect on active view refreshes when signed back in.
+        auth.CurrentAccount = new AccountInfo
+        {
+            Provider = AuthProviderKind.Microsoft,
+            Status = AuthTokenStatus.Valid,
+            Username = "alice@contoso.com",
+            AccessToken = "token-2",
+        };
+        messenger.Send(new NetworkReconnectedMessage("WiFi"));
+        Assert.Equal(4, fakeMgmt.ListTunnelsCalls);
+
+        vm.OnNavigatedFrom();
+    }
+
+    [Fact]
+    public async Task DiagnosticsViewModel_CachesWithinTtl_AndMainWindowPublishesReconnectAndSessionMessages()
+    {
+        WeakReferenceMessenger messenger = new();
+        FakeAuthService auth = new();
+        FakeTunnelManagementClient fakeMgmt = new();
+        fakeMgmt.Clusters.Add(new ClusterDetails("usw2", "https://usw2.example", "West US 2"));
+        fakeMgmt.Limits.Add(new NamedRateStatus { Name = "Tunnels", Current = 1, Limit = 10 });
+
+        TraceSourceRingBuffer trace = new();
+        FakeManagementClientFactory mgmtFactory = new(fakeMgmt);
+        DevTunnelManagementService mgmt = new(mgmtFactory, trace);
+        FakeTunnelConnectionFactory connFactory = new();
+        TunnelSessionManager sessions = new(mgmt, mgmtFactory, connFactory, trace);
+        AdjustableTimeProvider clock = new(new DateTimeOffset(2026, 12, 15, 12, 0, 0, TimeSpan.Zero));
+
+        using MainWindowViewModel shell = new(auth, sessions, new ImmediateUiDispatcher(), messenger);
+        DiagnosticsViewModel vm = new(auth, mgmt, trace, new FakeClipboardLauncher(), new ImmediateUiDispatcher(), messenger, clock);
+
+        await vm.OnNavigatedToAsync();
+        Assert.Equal(1, fakeMgmt.ListClustersCalls);
+        Assert.Single(vm.Quotas);
+
+        // Cached within TTL.
+        vm.OnNavigatedFrom();
+        await vm.OnNavigatedToAsync();
+        Assert.Equal(1, fakeMgmt.ListClustersCalls);
+
+        // Offline -> Online transition sends NetworkReconnectedMessage and reloads active view.
+        shell.UpdateNetworkStatus(false);
+        Assert.False(shell.IsOnline);
+        Assert.Equal("Offline", shell.NetworkStatusText);
+        Assert.Equal(1, fakeMgmt.ListClustersCalls);
+
+        shell.UpdateNetworkStatus(true, "Ethernet");
+        Assert.True(shell.IsOnline);
+        Assert.Equal("Online", shell.NetworkStatusText);
+        Assert.Equal(2, fakeMgmt.ListClustersCalls);
+
+        // Sign-out via auth service triggers AccountSessionChangedMessage through MainWindowViewModel.
+        await auth.SignOutAsync();
+        Assert.Empty(vm.Quotas);
+        Assert.True(vm.ShowQuotasEmpty);
+
+        vm.OnNavigatedFrom();
+    }
 }

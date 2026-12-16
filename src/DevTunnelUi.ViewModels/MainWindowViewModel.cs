@@ -19,6 +19,8 @@ public sealed partial class MainWindowViewModel
     private readonly IUiDispatcher dispatcher;
     private readonly IMessenger messenger;
 
+    private (bool IsSignedIn, string? Username, DevTunnelEnvironment Environment) lastSessionState;
+
     public MainWindowViewModel(
         IDevTunnelAuthService authService,
         ITunnelSessionManager sessionManager,
@@ -31,11 +33,16 @@ public sealed partial class MainWindowViewModel
         this.messenger = messenger;
 
         AccountStatusText = "Checking sign-in...";
+        EnvironmentBadgeText = FormatEnvironmentBadge(authService.CurrentEnvironment);
+        IsOnline = true;
+        NetworkStatusText = "Online";
         SessionBadgeText = "Idle — ready in tray";
         SelectedNavTag = "tunnels";
         BannerTitle = string.Empty;
         BannerMessage = string.Empty;
         BannerSeverity = BannerSeverity.Informational;
+
+        lastSessionState = (authService.CurrentAccount.IsSignedIn, authService.CurrentAccount.Username, authService.CurrentEnvironment);
 
         authService.AccountChanged += OnAccountChanged;
         sessionManager.SessionsChanged += OnSessionsChanged;
@@ -47,8 +54,19 @@ public sealed partial class MainWindowViewModel
 
     public event EventHandler<string>? NavigationRequested;
 
+    public event EventHandler<NavigateMessage>? NavigationWithParameterRequested;
+
     [ObservableProperty]
     public partial string AccountStatusText { get; set; }
+
+    [ObservableProperty]
+    public partial string EnvironmentBadgeText { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsOnline { get; set; }
+
+    [ObservableProperty]
+    public partial string NetworkStatusText { get; set; }
 
     [ObservableProperty]
     public partial string SessionBadgeText { get; set; }
@@ -68,6 +86,21 @@ public sealed partial class MainWindowViewModel
     [ObservableProperty]
     public partial bool IsBannerOpen { get; set; }
 
+    [ObservableProperty]
+    public partial bool ShowBannerAccountAction { get; set; }
+
+    public void UpdateNetworkStatus(bool isOnline, string? connectionType = null)
+    {
+        bool wasOnline = IsOnline;
+        IsOnline = isOnline;
+        NetworkStatusText = isOnline ? "Online" : "Offline";
+
+        if (isOnline && !wasOnline)
+        {
+            messenger.Send(new NetworkReconnectedMessage(connectionType ?? "Unknown"));
+        }
+    }
+
     public void Receive(BannerMessage message)
     {
         dispatcher.TryEnqueue(() =>
@@ -75,6 +108,7 @@ public sealed partial class MainWindowViewModel
             BannerTitle = message.Title;
             BannerMessage = message.Message;
             BannerSeverity = message.Severity;
+            ShowBannerAccountAction = message.ShowAccountAction;
             IsBannerOpen = true;
         });
     }
@@ -89,6 +123,7 @@ public sealed partial class MainWindowViewModel
         dispatcher.TryEnqueue(() =>
         {
             SelectedNavTag = message.PageTag;
+            NavigationWithParameterRequested?.Invoke(this, message);
             NavigationRequested?.Invoke(this, message.PageTag);
         });
     }
@@ -97,10 +132,27 @@ public sealed partial class MainWindowViewModel
     private void DismissBanner()
     {
         IsBannerOpen = false;
+        ShowBannerAccountAction = false;
+    }
+
+    [RelayCommand]
+    private void OpenAccountFromBanner()
+    {
+        DismissBanner();
+        messenger.Send(new NavigateMessage("account"));
     }
 
     private void OnAccountChanged(object? sender, AccountInfo e) =>
-        dispatcher.TryEnqueue(UpdateHeaderStatus);
+        dispatcher.TryEnqueue(() =>
+        {
+            UpdateHeaderStatus();
+            var nextState = (e.IsSignedIn, e.Username, authService.CurrentEnvironment);
+            if (nextState != lastSessionState)
+            {
+                lastSessionState = nextState;
+                messenger.Send(new AccountSessionChangedMessage(e.IsSignedIn, authService.CurrentEnvironment));
+            }
+        });
 
     private void OnSessionsChanged(object? sender, EventArgs e) =>
         dispatcher.TryEnqueue(UpdateHeaderStatus);
@@ -108,6 +160,7 @@ public sealed partial class MainWindowViewModel
     private void UpdateHeaderStatus()
     {
         AccountInfo acct = authService.CurrentAccount;
+        EnvironmentBadgeText = FormatEnvironmentBadge(authService.CurrentEnvironment);
         AccountStatusText = acct.IsSignedIn
             ? $"{acct.Username} ({authService.CurrentEnvironment.ToCliName()})"
             : acct.Status == AuthTokenStatus.Expired
@@ -124,6 +177,13 @@ public sealed partial class MainWindowViewModel
             _ => $"{hosts} hosted · {clients} connected",
         };
     }
+
+    private static string FormatEnvironmentBadge(DevTunnelEnvironment environment) => environment switch
+    {
+        DevTunnelEnvironment.Staging => "STAGING",
+        DevTunnelEnvironment.Development => "DEV",
+        _ => "PROD",
+    };
 
     public void Dispose()
     {
