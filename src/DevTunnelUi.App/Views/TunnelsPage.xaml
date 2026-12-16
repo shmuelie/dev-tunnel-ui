@@ -234,6 +234,28 @@
                                                             Command="{x:Bind CopySshCommand}"
                                                             Content="Copy SSH"
                                                             Visibility="{x:Bind conv:XamlBind.Visible(HasSshCommand), Mode=OneWay}" />
+                                                        <DropDownButton
+                                                            Content="dtssh"
+                                                            Visibility="{x:Bind conv:XamlBind.Visible(HasDtsshActions), Mode=OneWay}">
+                                                            <DropDownButton.Flyout>
+                                                                <MenuFlyout>
+                                                                    <MenuFlyoutItem
+                                                                        Command="{x:Bind OpenDtsshTerminalCommand}"
+                                                                        Text="Open SSH in Terminal"
+                                                                        ToolTipService.ToolTip="{x:Bind DtsshLaunchToolTip, Mode=OneWay}" />
+                                                                    <MenuFlyoutItem
+                                                                        Command="{x:Bind CopyDtsshCommandCommand}"
+                                                                        Text="Copy dtssh SSH command" />
+                                                                    <MenuFlyoutItem
+                                                                        Command="{x:Bind CopyDtsshConfigCommand}"
+                                                                        Text="Copy ~/.ssh/config snippet" />
+                                                                    <MenuFlyoutSeparator />
+                                                                    <MenuFlyoutItem
+                                                                        Command="{x:Bind SaveDtsshConfigCommand}"
+                                                                        Text="Add / update ~/.ssh/config..." />
+                                                                </MenuFlyout>
+                                                            </DropDownButton.Flyout>
+                                                        </DropDownButton>
                                                         <Button Command="{x:Bind EditCommand}" Content="Edit" />
                                                         <Button Command="{x:Bind RemoveCommand}" Content="Remove" />
                                                     </ctk:WrapPanel>

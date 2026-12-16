@@ -22,6 +22,8 @@ public sealed record AppSettings
     public bool EnableToastNotifications { get; init; } = true;
     public bool AutoReconnect { get; init; } = true;
     public string DefaultPortProtocol { get; init; } = "auto";
+    public string? DtsshExecutablePath { get; init; }
+    public int? DtsshConnectTimeoutSeconds { get; init; }
     public WindowBoundsState? WindowBounds { get; init; }
     public List<PinnedTunnelEntry> PinnedTunnels { get; init; } = [];
 }

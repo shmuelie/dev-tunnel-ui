@@ -1,6 +1,7 @@
 using DevTunnelUi.App.Dialogs;
 using DevTunnelUi.Core.Abstractions;
 using DevTunnelUi.Core.Models;
+using DevTunnelUi.Core.Ssh;
 using DevTunnelUi.ViewModels.Abstractions;
 using DevTunnelUi.ViewModels.Dialogs;
 using Microsoft.DevTunnels.Contracts;
@@ -12,11 +13,15 @@ namespace DevTunnelUi.App.Services;
 public sealed class WinUiDialogService : IDialogService
 {
     private readonly IDevTunnelManagementService managementService;
+    private readonly IDtsshService dtsshService;
     private MainWindow? mainWindow;
 
-    public WinUiDialogService(IDevTunnelManagementService managementService)
+    public WinUiDialogService(
+        IDevTunnelManagementService managementService,
+        IDtsshService dtsshService)
     {
         this.managementService = managementService;
+        this.dtsshService = dtsshService;
     }
 
     public void AttachWindow(MainWindow window) => mainWindow = window;
@@ -113,6 +118,32 @@ public sealed class WinUiDialogService : IDialogService
         return await dialog.ShowAsync() == ContentDialogResult.Primary && !string.IsNullOrWhiteSpace(tokenBox.Text)
             ? tokenBox.Text.Trim()
             : null;
+    }
+
+    public async Task<SshConfigSaveResult?> ShowSshConfigPreviewAsync(
+        string defaultHostAlias,
+        string tunnelTarget,
+        ushort port,
+        string configFilePath,
+        string? executablePath = null,
+        int? connectTimeoutSeconds = null)
+    {
+        SshConfigDialogViewModel vm = new(
+            dtsshService,
+            defaultHostAlias,
+            tunnelTarget,
+            port,
+            configFilePath,
+            executablePath,
+            connectTimeoutSeconds);
+        SshConfigDialog dialog = new(RequireXamlRoot(), vm);
+        ContentDialogResult res = await dialog.ShowAsync();
+        return res switch
+        {
+            ContentDialogResult.Primary => vm.BuildResult(copyOnly: false),
+            ContentDialogResult.Secondary => vm.BuildResult(copyOnly: true),
+            _ => null,
+        };
     }
 
     public async Task<bool> ConfirmAsync(string title, string message, string primaryButtonText = "Confirm")

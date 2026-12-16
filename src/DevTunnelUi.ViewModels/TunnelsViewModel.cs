@@ -6,7 +6,9 @@ using DevTunnelUi.Core.Abstractions;
 using DevTunnelUi.Core.Models;
 using DevTunnelUi.Core.Sessions;
 using DevTunnelUi.Core.Settings;
+using DevTunnelUi.Core.Ssh;
 using DevTunnelUi.ViewModels.Abstractions;
+using DevTunnelUi.ViewModels.Dialogs;
 using DevTunnelUi.ViewModels.Messages;
 using Microsoft.DevTunnels.Contracts;
 
@@ -49,6 +51,10 @@ public sealed partial class PortItemViewModel : ObservableObject
     private readonly IMessenger messenger;
     private readonly Func<TunnelPort, Task> onEdit;
     private readonly Func<ushort, Task> onRemove;
+    private readonly Action<TunnelPort>? onCopyDtsshCommand;
+    private readonly Action<TunnelPort>? onCopyDtsshConfig;
+    private readonly Action<TunnelPort>? onLaunchDtsshTerminal;
+    private readonly Func<TunnelPort, Task>? onSaveDtsshConfig;
 
     public PortItemViewModel(
         TunnelPort port,
@@ -56,13 +62,23 @@ public sealed partial class PortItemViewModel : ObservableObject
         IClipboardLauncher clipboard,
         IMessenger messenger,
         Func<TunnelPort, Task> onEdit,
-        Func<ushort, Task> onRemove)
+        Func<ushort, Task> onRemove,
+        bool hasDtsshActions = false,
+        bool canLaunchDtsshTerminal = false,
+        Action<TunnelPort>? onCopyDtsshCommand = null,
+        Action<TunnelPort>? onCopyDtsshConfig = null,
+        Action<TunnelPort>? onLaunchDtsshTerminal = null,
+        Func<TunnelPort, Task>? onSaveDtsshConfig = null)
     {
         Port = port;
         this.clipboard = clipboard;
         this.messenger = messenger;
         this.onEdit = onEdit;
         this.onRemove = onRemove;
+        this.onCopyDtsshCommand = onCopyDtsshCommand;
+        this.onCopyDtsshConfig = onCopyDtsshConfig;
+        this.onLaunchDtsshTerminal = onLaunchDtsshTerminal;
+        this.onSaveDtsshConfig = onSaveDtsshConfig;
 
         string namePart = string.IsNullOrWhiteSpace(port.Name) ? string.Empty : $" — {port.Name}";
         HeaderText = $"Port {port.PortNumber} ({port.Protocol ?? TunnelProtocol.Auto}){namePart}";
@@ -75,6 +91,11 @@ public sealed partial class PortItemViewModel : ObservableObject
         HasPublicUri = !string.IsNullOrWhiteSpace(PublicUri);
         HasInspectionUri = !string.IsNullOrWhiteSpace(InspectionUri);
         HasSshCommand = !string.IsNullOrWhiteSpace(SshCommand);
+        HasDtsshActions = hasDtsshActions;
+        CanLaunchDtsshTerminal = hasDtsshActions && canLaunchDtsshTerminal;
+        DtsshLaunchToolTip = CanLaunchDtsshTerminal
+            ? "Open SSH session in terminal using dtssh ProxyCommand"
+            : "dtssh was not found on PATH. Configure a custom path in Settings or copy a snippet.";
     }
 
     public TunnelPort Port { get; }
@@ -99,6 +120,16 @@ public sealed partial class PortItemViewModel : ObservableObject
 
     [ObservableProperty]
     public partial bool HasSshCommand { get; set; }
+
+    [ObservableProperty]
+    public partial bool HasDtsshActions { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(OpenDtsshTerminalCommand))]
+    public partial bool CanLaunchDtsshTerminal { get; set; }
+
+    [ObservableProperty]
+    public partial string DtsshLaunchToolTip { get; set; }
 
     [RelayCommand]
     private void CopyUrl()
@@ -137,6 +168,18 @@ public sealed partial class PortItemViewModel : ObservableObject
             messenger.Send(new BannerMessage("Copied SSH command", SshCommand, BannerSeverity.Success));
         }
     }
+
+    [RelayCommand]
+    private void CopyDtsshCommand() => onCopyDtsshCommand?.Invoke(Port);
+
+    [RelayCommand]
+    private void CopyDtsshConfig() => onCopyDtsshConfig?.Invoke(Port);
+
+    [RelayCommand(CanExecute = nameof(CanLaunchDtsshTerminal))]
+    private void OpenDtsshTerminal() => onLaunchDtsshTerminal?.Invoke(Port);
+
+    [RelayCommand]
+    private Task SaveDtsshConfigAsync() => onSaveDtsshConfig?.Invoke(Port) ?? Task.CompletedTask;
 
     [RelayCommand]
     private Task EditAsync() => onEdit(Port);
@@ -182,6 +225,9 @@ public sealed partial class TunnelsViewModel : AsyncPageViewModelBase
     private readonly IAppSettingsStore settingsStore;
     private readonly IDialogService dialogService;
     private readonly IClipboardLauncher clipboard;
+    private readonly IDtsshService dtsshService;
+    private readonly ISshConfigFileEditor sshConfigEditor;
+    private readonly ISshTerminalLauncher sshTerminalLauncher;
 
     private List<Tunnel> allTunnels = [];
     private string? preferredTunnelId;
@@ -198,7 +244,10 @@ public sealed partial class TunnelsViewModel : AsyncPageViewModelBase
         IClipboardLauncher clipboard,
         IUiDispatcher dispatcher,
         IMessenger messenger,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null,
+        IDtsshService? dtsshService = null,
+        ISshConfigFileEditor? sshConfigEditor = null,
+        ISshTerminalLauncher? sshTerminalLauncher = null)
         : base(dispatcher, messenger, timeProvider)
     {
         this.authService = authService;
@@ -207,6 +256,9 @@ public sealed partial class TunnelsViewModel : AsyncPageViewModelBase
         this.settingsStore = settingsStore;
         this.dialogService = dialogService;
         this.clipboard = clipboard;
+        this.dtsshService = dtsshService ?? new DtsshService();
+        this.sshConfigEditor = sshConfigEditor ?? new SshConfigFileEditor();
+        this.sshTerminalLauncher = sshTerminalLauncher ?? NullSshTerminalLauncher.Instance;
 
         SearchQuery = string.Empty;
         suppressOwnedOnlyReload = true;
@@ -908,16 +960,24 @@ public sealed partial class TunnelsViewModel : AsyncPageViewModelBase
         PinButtonText = isPinned ? "Unpin from Tray" : "Pin to Tray";
 
         TunnelEndpoint? endpoint = tunnel.Endpoints?.FirstOrDefault();
+        DtsshDetectionResult dtsshDetection = dtsshService.Detect(settingsStore.Current.DtsshExecutablePath);
         Ports.Clear();
         foreach (TunnelPort port in (tunnel.Ports ?? []).OrderBy(p => p.PortNumber))
         {
+            bool isSshCandidate = dtsshService.IsSshPortCandidate(port);
             Ports.Add(new PortItemViewModel(
                 port,
                 endpoint,
                 clipboard,
                 Messenger,
                 p => EditPortAsync(tunnel, p),
-                portNum => DeletePortAsync(tunnel, portNum)));
+                portNum => DeletePortAsync(tunnel, portNum),
+                hasDtsshActions: isSshCandidate,
+                canLaunchDtsshTerminal: dtsshDetection.IsAvailable,
+                onCopyDtsshCommand: p => CopyDtsshSshCommand(tunnel, p),
+                onCopyDtsshConfig: p => CopyDtsshConfigSnippet(tunnel, p),
+                onLaunchDtsshTerminal: p => LaunchDtsshTerminal(tunnel, p),
+                onSaveDtsshConfig: p => SaveDtsshConfigAsync(tunnel, p)));
         }
 
         HasPorts = Ports.Count > 0;
@@ -930,6 +990,137 @@ public sealed partial class TunnelsViewModel : AsyncPageViewModelBase
         }
 
         HasAccessRules = AccessRules.Count > 0;
+    }
+
+    protected override void OnSettingsChanged(AppSettings settings)
+    {
+        if (IsActiveView && SelectedTunnel is not null)
+        {
+            _ = RenderDetailAsync(SelectedTunnel.Tunnel);
+        }
+    }
+
+    private void CopyDtsshSshCommand(Tunnel tunnel, TunnelPort port)
+    {
+        try
+        {
+            AppSettings s = settingsStore.Current;
+            string target = dtsshService.ResolveTunnelTarget(tunnel);
+            string command = dtsshService.BuildSshCommand(
+                target,
+                port.PortNumber,
+                executablePath: s.DtsshExecutablePath,
+                connectTimeoutSeconds: s.DtsshConnectTimeoutSeconds);
+            clipboard.CopyText(command);
+
+            string note = s.ShareCliTokenCache
+                ? command
+                : $"{command} (Note: dtssh uses devtunnel CLI sign-in; enable shared CLI cache in Settings.)";
+            Messenger.Send(new BannerMessage("Copied dtssh SSH command", note, BannerSeverity.Success));
+        }
+        catch (Exception ex)
+        {
+            Messenger.Send(new BannerMessage("dtssh command failed", ex.Message, BannerSeverity.Error));
+        }
+    }
+
+    private void CopyDtsshConfigSnippet(Tunnel tunnel, TunnelPort port)
+    {
+        try
+        {
+            AppSettings s = settingsStore.Current;
+            string target = dtsshService.ResolveTunnelTarget(tunnel);
+            string alias = dtsshService.BuildDefaultHostAlias(tunnel, port.PortNumber);
+            string snippet = dtsshService.BuildSshConfigSnippet(
+                alias,
+                target,
+                port.PortNumber,
+                executablePath: s.DtsshExecutablePath,
+                connectTimeoutSeconds: s.DtsshConnectTimeoutSeconds);
+            clipboard.CopyText(snippet);
+            Messenger.Send(new BannerMessage("Copied ~/.ssh/config snippet", $"Host {alias} copied to clipboard.", BannerSeverity.Success));
+        }
+        catch (Exception ex)
+        {
+            Messenger.Send(new BannerMessage("SSH config snippet failed", ex.Message, BannerSeverity.Error));
+        }
+    }
+
+    private void LaunchDtsshTerminal(Tunnel tunnel, TunnelPort port)
+    {
+        try
+        {
+            AppSettings s = settingsStore.Current;
+            DtsshDetectionResult detection = dtsshService.Detect(s.DtsshExecutablePath);
+            if (!detection.IsAvailable)
+            {
+                Messenger.Send(new BannerMessage("dtssh not found", detection.StatusText, BannerSeverity.Warning));
+                return;
+            }
+
+            string target = dtsshService.ResolveTunnelTarget(tunnel);
+            string proxyCommand = dtsshService.BuildProxyCommand(
+                target,
+                port.PortNumber,
+                executablePath: s.DtsshExecutablePath,
+                connectTimeoutSeconds: s.DtsshConnectTimeoutSeconds);
+            sshTerminalLauncher.LaunchSshWithProxyCommand(proxyCommand, target);
+
+            if (!s.ShareCliTokenCache)
+            {
+                Messenger.Send(new BannerMessage(
+                    "Launched dtssh terminal",
+                    "dtssh uses devtunnel CLI sign-in. Enable shared CLI token cache in Settings if authentication fails.",
+                    BannerSeverity.Informational));
+            }
+        }
+        catch (Exception ex)
+        {
+            Messenger.Send(new BannerMessage("Failed to launch SSH terminal", ex.Message, BannerSeverity.Error));
+        }
+    }
+
+    private async Task SaveDtsshConfigAsync(Tunnel tunnel, TunnelPort port)
+    {
+        try
+        {
+            AppSettings s = settingsStore.Current;
+            string target = dtsshService.ResolveTunnelTarget(tunnel);
+            string defaultAlias = dtsshService.BuildDefaultHostAlias(tunnel, port.PortNumber);
+
+            SshConfigSaveResult? result = await dialogService.ShowSshConfigPreviewAsync(
+                defaultAlias,
+                target,
+                port.PortNumber,
+                sshConfigEditor.DefaultConfigPath,
+                s.DtsshExecutablePath,
+                s.DtsshConnectTimeoutSeconds);
+
+            if (result is null)
+            {
+                return;
+            }
+
+            if (result.CopyOnly)
+            {
+                clipboard.CopyText(result.Snippet);
+                Messenger.Send(new BannerMessage("Copied ~/.ssh/config snippet", $"Host {result.HostAlias} copied to clipboard.", BannerSeverity.Success));
+                return;
+            }
+
+            string savedPath = await sshConfigEditor.SaveManagedEntryAsync(result.HostAlias, result.Snippet);
+            Messenger.Send(new BannerMessage("Saved ~/.ssh/config entry", $"Updated Host '{result.HostAlias}' in {savedPath}.", BannerSeverity.Success));
+        }
+        catch (Exception ex)
+        {
+            Messenger.Send(new BannerMessage("Save ~/.ssh/config failed", ex.Message, BannerSeverity.Error));
+        }
+    }
+
+    private sealed class NullSshTerminalLauncher : ISshTerminalLauncher
+    {
+        public static NullSshTerminalLauncher Instance { get; } = new();
+        public void LaunchSshWithProxyCommand(string proxyCommand, string destination) { }
     }
 
     private bool IsHostingLocally(Tunnel tunnel) =>

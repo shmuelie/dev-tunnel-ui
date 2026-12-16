@@ -37,6 +37,7 @@ public partial class App : Application
         builder.Services.AddSingleton<WinUiDispatcher>();
         builder.Services.AddSingleton<IUiDispatcher>(sp => sp.GetRequiredService<WinUiDispatcher>());
         builder.Services.AddSingleton<IClipboardLauncher, ClipboardLauncher>();
+        builder.Services.AddSingleton<ISshTerminalLauncher, SshTerminalLauncher>();
         builder.Services.AddSingleton<IAppInfoProvider, AppInfoProvider>();
         builder.Services.AddSingleton<IStartupTaskService, StartupTaskService>();
         builder.Services.AddSingleton<WinUiDialogService>();
