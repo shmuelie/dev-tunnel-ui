@@ -96,11 +96,19 @@
                 <ctk:SettingsCard.HeaderIcon>
                     <FontIcon Glyph="&#xE774;" />
                 </ctk:SettingsCard.HeaderIcon>
-                <ComboBox
-                    Width="320"
-                    AutomationProperties.Name="Dev Tunnels service environment"
-                    ItemsSource="{x:Bind ViewModel.EnvironmentChoices}"
-                    SelectedIndex="{x:Bind ViewModel.SelectedEnvironmentIndex, Mode=TwoWay}" />
+                <Grid>
+                    <TextBlock
+                        VerticalAlignment="Center"
+                        Style="{StaticResource SubtleLabelStyle}"
+                        Text="Production"
+                        Visibility="{x:Bind conv:XamlBind.Collapsed(ViewModel.ShowEnvironmentSelector), Mode=OneWay}" />
+                    <ComboBox
+                        Width="320"
+                        AutomationProperties.Name="Dev Tunnels service environment"
+                        ItemsSource="{x:Bind ViewModel.EnvironmentChoices}"
+                        SelectedIndex="{x:Bind ViewModel.SelectedEnvironmentIndex, Mode=TwoWay}"
+                        Visibility="{x:Bind conv:XamlBind.Visible(ViewModel.ShowEnvironmentSelector), Mode=OneWay}" />
+                </Grid>
             </ctk:SettingsCard>
 
             <ctk:SettingsExpander

@@ -455,4 +455,113 @@ public sealed class ViewModelTests
 
         vm.OnNavigatedFrom();
     }
+
+    [Fact]
+    public async Task AccountViewModel_GatesNonProductionEnvironmentsInReleaseMode()
+    {
+        WeakReferenceMessenger messenger = new();
+        FakeAuthService auth = new();
+        auth.Configure(DevTunnelEnvironment.Staging, shareCliTokenCache: true);
+        InMemorySettingsStore settings = new();
+
+        AccountViewModel gatedVm = new(
+            auth,
+            settings,
+            new FakeDialogService(),
+            new FakeClipboardLauncher(),
+            new ImmediateUiDispatcher(),
+            messenger,
+            allowNonProductionEnvironments: false);
+
+        Assert.False(gatedVm.ShowEnvironmentSelector);
+        Assert.Single(gatedVm.EnvironmentChoices);
+        Assert.Contains("Production", gatedVm.EnvironmentChoices[0]);
+
+        // Attempt to switch to Staging while gated coerces to Production.
+        await gatedVm.SwitchEnvironmentAsync(DevTunnelEnvironment.Staging);
+        Assert.Equal(DevTunnelEnvironment.Production, auth.CurrentEnvironment);
+        Assert.Equal(DevTunnelEnvironment.Production, settings.Current.Environment);
+
+        // Opt-in enables all three environments.
+        AccountViewModel optInVm = new(
+            auth,
+            settings,
+            new FakeDialogService(),
+            new FakeClipboardLauncher(),
+            new ImmediateUiDispatcher(),
+            messenger,
+            allowNonProductionEnvironments: true);
+
+        Assert.True(optInVm.ShowEnvironmentSelector);
+        Assert.Equal(3, optInVm.EnvironmentChoices.Count);
+        await optInVm.SwitchEnvironmentAsync(DevTunnelEnvironment.Staging);
+        Assert.Equal(DevTunnelEnvironment.Staging, auth.CurrentEnvironment);
+    }
+
+    [Fact]
+    public void DevTunnelEnvironmentPolicy_RespectsExplicitEnvVarOverride()
+    {
+        Assert.True(DevTunnelEnvironmentPolicy.AreNonProductionEnvironmentsEnabled(_ => "1"));
+        Assert.True(DevTunnelEnvironmentPolicy.AreNonProductionEnvironmentsEnabled(_ => "true"));
+        Assert.False(DevTunnelEnvironmentPolicy.AreNonProductionEnvironmentsEnabled(_ => "0"));
+        Assert.False(DevTunnelEnvironmentPolicy.AreNonProductionEnvironmentsEnabled(_ => "false"));
+        Assert.Equal(
+            DevTunnelEnvironment.Production,
+            DevTunnelEnvironmentPolicy.Normalize(DevTunnelEnvironment.Development, allowNonProduction: false));
+        Assert.Equal(
+            DevTunnelEnvironment.Development,
+            DevTunnelEnvironmentPolicy.Normalize(DevTunnelEnvironment.Development, allowNonProduction: true));
+    }
+
+    [Fact]
+    public void SettingsViewModel_ExposesDynamicVersionAndLegalLinks()
+    {
+        WeakReferenceMessenger messenger = new();
+        FakeClipboardLauncher clipboard = new();
+        FakeAppInfoProvider appInfo = new()
+        {
+            AppVersion = "2.4.6.0",
+            ThirdPartyNoticesFilePath = @"C:\app\THIRD-PARTY-NOTICES.txt",
+        };
+
+        SettingsViewModel vm = new(
+            new InMemorySettingsStore(),
+            new FakeAuthService(),
+            new FakeStartupTaskService(),
+            messenger,
+            clipboard,
+            appInfo);
+
+        Assert.Equal("Version 2.4.6.0", vm.AppVersionText);
+        Assert.DoesNotContain("1.3.85", vm.AboutDescription);
+
+        vm.OpenRepositoryCommand.Execute(null);
+        vm.OpenPrivacyPolicyCommand.Execute(null);
+        vm.OpenSecurityPolicyCommand.Execute(null);
+        vm.OpenLicenseCommand.Execute(null);
+        vm.OpenThirdPartyNoticesCommand.Execute(null);
+
+        Assert.Equal(
+            [
+                SettingsViewModel.RepositoryUrl,
+                SettingsViewModel.PrivacyPolicyUrl,
+                SettingsViewModel.SecurityPolicyUrl,
+                SettingsViewModel.LicenseUrl,
+                @"C:\app\THIRD-PARTY-NOTICES.txt",
+            ],
+            clipboard.OpenedUrls);
+
+        // Falls back to GitHub URL when bundled local notices file is absent.
+        FakeClipboardLauncher fallbackClipboard = new();
+        SettingsViewModel fallbackVm = new(
+            new InMemorySettingsStore(),
+            new FakeAuthService(),
+            new FakeStartupTaskService(),
+            messenger,
+            fallbackClipboard,
+            new FakeAppInfoProvider { ThirdPartyNoticesFilePath = null });
+
+        fallbackVm.OpenThirdPartyNoticesCommand.Execute(null);
+        Assert.Equal([SettingsViewModel.ThirdPartyNoticesUrl], fallbackClipboard.OpenedUrls);
+    }
 }

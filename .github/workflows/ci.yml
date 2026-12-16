@@ -82,6 +82,10 @@ jobs:
         shell: pwsh
         run: .\packaging\Build-Msix.ps1 -Configuration Release -Platform ${{ matrix.platform }}
 
+      - name: Verify MSIX notices and release artifact path hygiene (${{ matrix.platform }})
+        shell: pwsh
+        run: .\packaging\Verify-Msix.ps1 -MsixPath out\msix\DevTunnelUi_${{ matrix.platform }}.msix -AppxSymPath out\msix\DevTunnelUi_${{ matrix.platform }}.appxsym
+
       - name: Upload ${{ matrix.platform }} MSIX and symbols artifacts
         uses: actions/upload-artifact@v7
         with:

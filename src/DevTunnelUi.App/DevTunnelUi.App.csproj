@@ -38,6 +38,8 @@
     <!-- Keep DevTunnels contract and management DTOs intact for SDK internal JSON serialization. -->
     <TrimmerRootAssembly Include="Microsoft.DevTunnels.Contracts" />
     <TrimmerRootAssembly Include="Microsoft.DevTunnels.Management" />
+    <!-- Strip local build machine paths from the Native AOT PE CodeView RSDS debug record. -->
+    <LinkerArg Include="/PDBALTPATH:%_PDB%" />
   </ItemGroup>
 
   <ItemGroup>
@@ -65,6 +67,7 @@
   <ItemGroup>
     <Content Include="Assets\*.png" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\*.ico" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\THIRD-PARTY-NOTICES.txt" Link="THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

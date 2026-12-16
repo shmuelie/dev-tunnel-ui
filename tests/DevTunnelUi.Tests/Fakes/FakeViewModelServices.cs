@@ -127,6 +127,12 @@ internal sealed class FakeStartupTaskService : IStartupTaskService
     }
 }
 
+internal sealed class FakeAppInfoProvider : IAppInfoProvider
+{
+    public string AppVersion { get; set; } = "1.2.3.4";
+    public string? ThirdPartyNoticesFilePath { get; set; }
+}
+
 internal sealed class FakeDialogService : IDialogService
 {
     public CreateTunnelRequest? NextCreateTunnel { get; set; }
