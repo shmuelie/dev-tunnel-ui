@@ -3,6 +3,8 @@
   <PropertyGroup>
     <RootNamespace>DevTunnelUi.ViewModels</RootNamespace>
     <IsAotCompatible>true</IsAotCompatible>
+    <EnableAotAnalyzer>true</EnableAotAnalyzer>
+    <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
   </PropertyGroup>
 
   <ItemGroup>

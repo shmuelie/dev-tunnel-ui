@@ -14,6 +14,9 @@
     <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == '' and ('$(Platform)' == 'arm64' or '$(Platform)' == 'ARM64')">win-arm64</RuntimeIdentifier>
     <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == '' and ('$(Platform)' == 'x64' or '$(Platform)' == 'X64')">win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
+    <IsAotCompatible>true</IsAotCompatible>
+    <EnableAotAnalyzer>true</EnableAotAnalyzer>
+    <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
     <PublishAot Condition="'$(Configuration)' == 'Release'">true</PublishAot>
     <PublishTrimmed Condition="'$(Configuration)' == 'Release'">true</PublishTrimmed>
     <!-- Microsoft.DevTunnels.Management deserializes internal error DTOs via reflection. -->

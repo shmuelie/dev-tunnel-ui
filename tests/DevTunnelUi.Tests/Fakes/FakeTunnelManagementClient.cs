@@ -15,6 +15,9 @@ internal sealed class FakeTunnelManagementClient : ITunnelManagementClient
     public ClusterRecommendationResponse? Recommendations { get; set; }
     public bool NextNameAvailable { get; set; } = true;
     public TunnelRequestOptions? LastListOptions { get; private set; }
+    public int ListTunnelsCalls { get; private set; }
+    public int ListClustersCalls { get; private set; }
+    public Func<CancellationToken, Task>? OnListTunnels { get; set; }
     public bool Disposed { get; private set; }
 
     public event EventHandler<TunnelReportProgressEventArgs>? ReportProgress
@@ -29,14 +32,20 @@ internal sealed class FakeTunnelManagementClient : ITunnelManagementClient
         return ValueTask.CompletedTask;
     }
 
-    public Task<Tunnel[]> ListTunnelsAsync(
+    public async Task<Tunnel[]> ListTunnelsAsync(
         string? clusterId,
         string? domain,
         TunnelRequestOptions? options,
         bool? ownedTunnelsOnly,
         CancellationToken cancellation)
     {
+        ListTunnelsCalls++;
         LastListOptions = options;
+        if (OnListTunnels is not null)
+        {
+            await OnListTunnels(cancellation);
+        }
+
         IEnumerable<Tunnel> query = Tunnels;
         if (!string.IsNullOrWhiteSpace(clusterId))
         {
@@ -50,7 +59,7 @@ internal sealed class FakeTunnelManagementClient : ITunnelManagementClient
                 : query.Where(t => labels.Any(l => t.Labels?.Contains(l, StringComparer.OrdinalIgnoreCase) == true));
         }
 
-        return Task.FromResult(query.ToArray());
+        return query.ToArray();
     }
 
     public Task<Tunnel[]> SearchTunnelsAsync(
@@ -173,8 +182,11 @@ internal sealed class FakeTunnelManagementClient : ITunnelManagementClient
         return Task.FromResult(removed > 0);
     }
 
-    public Task<ClusterDetails[]> ListClustersAsync(CancellationToken cancellation) =>
-        Task.FromResult(Clusters.ToArray());
+    public Task<ClusterDetails[]> ListClustersAsync(CancellationToken cancellation)
+    {
+        ListClustersCalls++;
+        return Task.FromResult(Clusters.ToArray());
+    }
 
     public Task<ClusterRecommendationResponse> GetClusterRecommendationsAsync(string? preferredClusterId, string? requiredGeo, CancellationToken cancellation) =>
         Task.FromResult(Recommendations ?? new ClusterRecommendationResponse());
