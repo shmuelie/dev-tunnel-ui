@@ -39,10 +39,14 @@ if (-not $WorkspaceRoot) {
 
 $resolvedMsix = (Resolve-Path -LiteralPath $MsixPath).Path
 $normalizedRoot = $WorkspaceRoot.TrimEnd('\', '/')
-$forbiddenNeedles = [System.Collections.Generic.List[string]]::new()
-$forbiddenNeedles.Add($normalizedRoot)
-$forbiddenNeedles.Add(($normalizedRoot -replace '\\', '/'))
+$workspaceNeedles = [System.Collections.Generic.List[string]]::new()
+$workspaceNeedles.Add($normalizedRoot)
+$slashRoot = $normalizedRoot -replace '\\', '/'
+if (-not $workspaceNeedles.Contains($slashRoot)) {
+    $workspaceNeedles.Add($slashRoot)
+}
 
+$forbiddenNeedles = [System.Collections.Generic.List[string]]::new($workspaceNeedles)
 if (-not [string]::IsNullOrWhiteSpace($env:USERPROFILE) -and $env:USERPROFILE.Length -ge 6) {
     $userProfile = $env:USERPROFILE.TrimEnd('\', '/')
     if (-not $forbiddenNeedles.Contains($userProfile)) {
@@ -56,8 +60,7 @@ function Find-LeakedPathsInBytes {
         [Parameter(Mandatory)][string[]]$Needles
     )
 
-    $ascii = [System.Text.Encoding]::ASCII.GetString($Bytes)
-    $utf16 = [System.Text.Encoding]::Unicode.GetString($Bytes)
+    $latin1 = [System.Text.Encoding]::Latin1.GetString($Bytes)
     $hits = [System.Collections.Generic.List[string]]::new()
 
     foreach ($needle in $Needles) {
@@ -65,15 +68,60 @@ function Find-LeakedPathsInBytes {
             continue
         }
 
-        if ($ascii.IndexOf($needle, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) {
+        if ($latin1.IndexOf($needle, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) {
             $hits.Add("ASCII:$needle")
         }
-        if ($utf16.IndexOf($needle, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) {
+
+        $utf16Needle = [System.Text.Encoding]::Latin1.GetString([System.Text.Encoding]::Unicode.GetBytes($needle))
+        if ($latin1.IndexOf($utf16Needle, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) {
             $hits.Add("UTF16:$needle")
         }
     }
 
-    return $hits
+    return $hits.ToArray()
+}
+
+function Find-LeakedSourceFilesInPdb {
+    param(
+        [Parameter(Mandatory)][byte[]]$Bytes,
+        [Parameter(Mandatory)][string[]]$RootNeedles
+    )
+
+    $latin1 = [System.Text.Encoding]::Latin1.GetString($Bytes)
+    $hits = [System.Collections.Generic.List[string]]::new()
+
+    foreach ($root in $RootNeedles) {
+        if ([string]::IsNullOrWhiteSpace($root)) {
+            continue
+        }
+
+        $pos = 0
+        while ($pos -lt $latin1.Length) {
+            $idx = $latin1.IndexOf($root, $pos, [System.StringComparison]::OrdinalIgnoreCase)
+            if ($idx -lt 0) {
+                break
+            }
+
+            $end = $idx + $root.Length
+            $limit = [Math]::Min($latin1.Length, $idx + 260)
+            while ($end -lt $limit -and [int]$latin1[$end] -ge 32 -and [int]$latin1[$end] -le 126) {
+                $end++
+            }
+
+            $candidate = $latin1.Substring($idx, $end - $idx)
+            if ($candidate.EndsWith('.cs', [System.StringComparison]::OrdinalIgnoreCase) -or
+                $candidate.EndsWith('.xaml', [System.StringComparison]::OrdinalIgnoreCase)) {
+                $hits.Add($candidate)
+                if ($hits.Count -ge 5) {
+                    return $hits.ToArray()
+                }
+            }
+
+            $pos = $idx + $root.Length
+        }
+    }
+
+    return $hits.ToArray()
 }
 
 function Read-ZipEntryBytes {
@@ -90,7 +138,7 @@ function Read-ZipEntryBytes {
         finally {
             $stream.Dispose()
         }
-        return $ms.ToArray()
+        return ,$ms.ToArray()
     }
     finally {
         $ms.Dispose()
@@ -110,16 +158,16 @@ try {
     }
     Write-Host "  [OK] THIRD-PARTY-NOTICES.txt present ($($noticesEntry.Length) bytes)" -ForegroundColor Green
 
-    $appBinaries = $zip.Entries | Where-Object {
+    $appBinaries = @($zip.Entries | Where-Object {
         $_.FullName -imatch '^DevTunnelUi\.(App|Core|ViewModels)\.(exe|dll)$'
-    }
-    if (-not $appBinaries) {
+    })
+    if ($appBinaries.Count -eq 0) {
         throw "No DevTunnelUi app binaries found inside '$resolvedMsix'."
     }
 
     foreach ($entry in $appBinaries) {
         $bytes = Read-ZipEntryBytes -Entry $entry
-        $leaks = Find-LeakedPathsInBytes -Bytes $bytes -Needles $forbiddenNeedles.ToArray()
+        $leaks = @(Find-LeakedPathsInBytes -Bytes $bytes -Needles $forbiddenNeedles.ToArray())
         if ($leaks.Count -gt 0) {
             throw "Local filesystem path leak detected in '$($entry.FullName)' inside '$resolvedMsix': $($leaks -join ', ')"
         }
@@ -135,23 +183,24 @@ if ($AppxSymPath -and (Test-Path -LiteralPath $AppxSymPath -PathType Leaf)) {
     Write-Host "== Verifying symbols archive: $resolvedSym ==" -ForegroundColor Cyan
     $symZip = [System.IO.Compression.ZipFile]::OpenRead($resolvedSym)
     try {
-        $pdbEntries = $symZip.Entries | Where-Object { $_.FullName -ilike '*.pdb' }
-        if (-not $pdbEntries) {
+        $pdbEntries = @($symZip.Entries | Where-Object { $_.FullName -ilike '*.pdb' })
+        if ($pdbEntries.Count -eq 0) {
             throw "No .pdb file found inside '$resolvedSym'."
         }
 
         foreach ($pdb in $pdbEntries) {
             $bytes = Read-ZipEntryBytes -Entry $pdb
-            $leaks = Find-LeakedPathsInBytes -Bytes $bytes -Needles $forbiddenNeedles.ToArray()
-            if ($leaks.Count -gt 0) {
-                $message = "Local workspace/profile paths found in symbol file '$($pdb.FullName)': $($leaks -join ', ')"
-                if ($StrictSymbols) {
-                    throw $message
-                }
-                Write-Warning $message
+            $sourceLeaks = @(Find-LeakedSourceFilesInPdb -Bytes $bytes -RootNeedles $workspaceNeedles.ToArray())
+            if ($sourceLeaks.Count -gt 0) {
+                throw "Unmapped local .cs/.xaml source path(s) found in '$($pdb.FullName)': $($sourceLeaks -join ', ')"
             }
-            else {
-                Write-Host "  [OK] $($pdb.FullName): no leaked workspace/profile paths" -ForegroundColor Green
+            Write-Host "  [OK] $($pdb.FullName): no unmapped local .cs/.xaml source paths" -ForegroundColor Green
+
+            if ($StrictSymbols) {
+                $allLeaks = @(Find-LeakedPathsInBytes -Bytes $bytes -Needles $forbiddenNeedles.ToArray())
+                if ($allLeaks.Count -gt 0) {
+                    throw "Local workspace/profile paths found in symbol file '$($pdb.FullName)': $($allLeaks -join ', ')"
+                }
             }
         }
     }
