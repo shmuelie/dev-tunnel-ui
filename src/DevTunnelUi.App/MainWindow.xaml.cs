@@ -1,7 +1,9 @@
+using CommunityToolkit.WinUI.Helpers;
 using DevTunnelUi.App.Services;
 using DevTunnelUi.App.Views;
 using DevTunnelUi.Core.Settings;
 using DevTunnelUi.ViewModels;
+using DevTunnelUi.ViewModels.Messages;
 using Microsoft.UI;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
@@ -31,11 +33,20 @@ public sealed partial class MainWindow : Window
 
         InitializeComponent();
 
+        ExtendsContentIntoTitleBar = true;
+        SetTitleBar(AppTitleBar);
+
         windowHandle = WinRT.Interop.WindowNative.GetWindowHandle(this);
         windowHandleService.Handle = windowHandle;
 
         WindowId windowId = Win32Interop.GetWindowIdFromWindow(windowHandle);
         appWindow = AppWindow.GetFromWindowId(windowId);
+        if (AppWindowTitleBar.IsCustomizationSupported())
+        {
+            appWindow.TitleBar.ButtonBackgroundColor = Colors.Transparent;
+            appWindow.TitleBar.ButtonInactiveBackgroundColor = Colors.Transparent;
+        }
+
         RestoreWindowBounds();
         appWindow.Changed += AppWindow_Changed;
         appWindow.Closing += AppWindow_Closing;
@@ -45,7 +56,11 @@ public sealed partial class MainWindow : Window
         ApplyTheme(settingsStore.Current.Theme);
         settingsStore.SettingsChanged += OnSettingsChanged;
 
-        ViewModel.NavigationRequested += (_, tag) => NavigateTo(tag);
+        bool initialOnline = NetworkHelper.Instance.ConnectionInformation.IsInternetAvailable;
+        ViewModel.UpdateNetworkStatus(initialOnline, NetworkHelper.Instance.ConnectionInformation.ConnectionType.ToString());
+        NetworkHelper.Instance.NetworkChanged += OnNetworkChanged;
+
+        ViewModel.NavigationWithParameterRequested += OnNavigationRequested;
         NavigateTo(ViewModel.SelectedNavTag);
     }
 
@@ -94,7 +109,7 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    public void NavigateTo(string tag)
+    public void NavigateTo(string tag, object? parameter = null)
     {
         ViewModel.SelectedNavTag = tag;
 
@@ -117,10 +132,21 @@ public sealed partial class MainWindow : Window
             _ => typeof(TunnelsPage),
         };
 
-        if (ContentFrame.CurrentSourcePageType != pageType)
+        if (ContentFrame.CurrentSourcePageType != pageType || parameter is not null)
         {
-            ContentFrame.Navigate(pageType);
+            ContentFrame.Navigate(pageType, parameter);
         }
+    }
+
+    private void OnNavigationRequested(object? sender, NavigateMessage message)
+    {
+        NavigateTo(message.PageTag, message.Parameter);
+    }
+
+    private void GlobalSearchBox_QuerySubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args)
+    {
+        string query = args.QueryText?.Trim() ?? string.Empty;
+        NavigateTo("tunnels", query);
     }
 
     private void NavView_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
@@ -129,6 +155,13 @@ public sealed partial class MainWindow : Window
         {
             NavigateTo(tag);
         }
+    }
+
+    private void OnNetworkChanged(object? sender, EventArgs e)
+    {
+        bool online = NetworkHelper.Instance.ConnectionInformation.IsInternetAvailable;
+        string connectionType = NetworkHelper.Instance.ConnectionInformation.ConnectionType.ToString();
+        DispatcherQueue.TryEnqueue(() => ViewModel.UpdateNetworkStatus(online, connectionType));
     }
 
     private void AppWindow_Changed(AppWindow sender, AppWindowChangedEventArgs args)
@@ -170,6 +203,8 @@ public sealed partial class MainWindow : Window
 
     private void MainWindow_Closed(object sender, WindowEventArgs args)
     {
+        NetworkHelper.Instance.NetworkChanged -= OnNetworkChanged;
+        ViewModel.NavigationWithParameterRequested -= OnNavigationRequested;
         settingsStore.SettingsChanged -= OnSettingsChanged;
         appWindow.Changed -= AppWindow_Changed;
         appWindow.Closing -= AppWindow_Closing;

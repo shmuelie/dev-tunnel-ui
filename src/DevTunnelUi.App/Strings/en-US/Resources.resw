@@ -42,6 +42,9 @@
   <data name="AppTitle.Text" xml:space="preserve">
     <value>DevTunnel UI</value>
   </data>
+  <data name="GlobalSearchBox.PlaceholderText" xml:space="preserve">
+    <value>Search tunnels...</value>
+  </data>
   <data name="NavTunnels.Content" xml:space="preserve">
     <value>Tunnels</value>
   </data>
@@ -63,34 +66,34 @@
   <data name="SettingsAppearanceHeader.Text" xml:space="preserve">
     <value>Appearance</value>
   </data>
-  <data name="SettingsThemeCombo.Header" xml:space="preserve">
+  <data name="SettingsThemeCard.Header" xml:space="preserve">
     <value>App theme</value>
   </data>
   <data name="SettingsTrayStartupHeader.Text" xml:space="preserve">
     <value>System Tray &amp; Startup</value>
   </data>
-  <data name="SettingsStartWithWindows.Header" xml:space="preserve">
+  <data name="SettingsStartWithWindowsCard.Header" xml:space="preserve">
     <value>Start DevTunnel UI when I sign in to Windows</value>
   </data>
-  <data name="SettingsStartMinimized.Header" xml:space="preserve">
+  <data name="SettingsStartMinimizedCard.Header" xml:space="preserve">
     <value>Start minimized to system tray</value>
   </data>
-  <data name="SettingsMinimizeOnClose.Header" xml:space="preserve">
+  <data name="SettingsMinimizeOnCloseCard.Header" xml:space="preserve">
     <value>Hide to system tray when closing main window</value>
   </data>
-  <data name="SettingsToastNotifications.Header" xml:space="preserve">
+  <data name="SettingsToastNotificationsCard.Header" xml:space="preserve">
     <value>Show Windows toast notifications for tunnel events</value>
   </data>
   <data name="SettingsHostingAuthHeader.Text" xml:space="preserve">
     <value>Hosting &amp; Token Cache</value>
   </data>
-  <data name="SettingsAutoReconnect.Header" xml:space="preserve">
+  <data name="SettingsAutoReconnectCard.Header" xml:space="preserve">
     <value>Automatically reconnect hosted and client tunnels after network drops</value>
   </data>
-  <data name="SettingsShareCliCache.Header" xml:space="preserve">
-    <value>Share DPAPI token cache with devtunnel.exe CLI (%USERPROFILE%\AppData\Local\DevTunnels)</value>
+  <data name="SettingsShareCliCacheCard.Header" xml:space="preserve">
+    <value>Share DPAPI token cache with devtunnel.exe CLI</value>
   </data>
-  <data name="SettingsDefaultProtocol.Header" xml:space="preserve">
+  <data name="SettingsDefaultProtocolCard.Header" xml:space="preserve">
     <value>Default port protocol</value>
   </data>
   <data name="SettingsPinnedHeader.Text" xml:space="preserve">
@@ -104,12 +107,6 @@
   </data>
   <data name="TunnelsFilterBox.PlaceholderText" xml:space="preserve">
     <value>Filter by name, ID, cluster, label...</value>
-  </data>
-  <data name="TunnelsOwnedOnly.Content" xml:space="preserve">
-    <value>Owned only</value>
-  </data>
-  <data name="TunnelsRefreshButton.Content" xml:space="preserve">
-    <value>Refresh</value>
   </data>
   <data name="TunnelsQuickHostButton.Content" xml:space="preserve">
     <value>Quick Host...</value>

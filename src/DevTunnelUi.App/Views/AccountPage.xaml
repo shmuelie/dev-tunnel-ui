@@ -2,10 +2,11 @@
     x:Class="DevTunnelUi.App.Views.AccountPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:conv="using:DevTunnelUi.App.Converters">
+    xmlns:conv="using:DevTunnelUi.App.Converters"
+    xmlns:ctk="using:CommunityToolkit.WinUI.Controls">
 
-    <ScrollViewer>
-        <StackPanel MaxWidth="760" HorizontalAlignment="Left" Spacing="16">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel MaxWidth="920" HorizontalAlignment="Stretch" Spacing="12">
             <StackPanel Spacing="2">
                 <TextBlock
                     x:Uid="AccountHeader"
@@ -14,8 +15,14 @@
                     Text="Account &amp; Environment" />
                 <TextBlock
                     Style="{StaticResource SubtleLabelStyle}"
-                    Text="Uses the Dev Tunnels Entra public client ID (c0df98ca-23b4-4bce-bb9f-72039b28d3a5) and shares devtunnel.exe's DPAPI token cache by default." />
+                    Text="Uses the Dev Tunnels Entra public client ID (c0df98ca-23b4-4bce-bb9f-72039b28d3a5) and shares devtunnel.exe's DPAPI token cache by default."
+                    TextWrapping="Wrap" />
             </StackPanel>
+
+            <ProgressBar
+                AutomationProperties.Name="Signing in or refreshing account"
+                IsIndeterminate="True"
+                Visibility="{x:Bind conv:XamlBind.Visible(ViewModel.IsBusy), Mode=OneWay}" />
 
             <!-- Current Account Card -->
             <Border Style="{StaticResource CardBorderStyle}">
@@ -27,15 +34,13 @@
                         Text="Current Sign-In" />
                     <TextBlock Text="{x:Bind ViewModel.ProviderText, Mode=OneWay}" />
                     <TextBlock FontWeight="SemiBold" Text="{x:Bind ViewModel.UsernameText, Mode=OneWay}" />
-                    <TextBlock Style="{StaticResource SubtleLabelStyle}" Text="{x:Bind ViewModel.TenantText, Mode=OneWay}" />
+                    <TextBlock Style="{StaticResource SubtleLabelStyle}" Text="{x:Bind ViewModel.TenantText, Mode=OneWay}" TextWrapping="Wrap" />
                     <TextBlock Style="{StaticResource SubtleLabelStyle}" Text="{x:Bind ViewModel.ExpirationText, Mode=OneWay}" />
-                    <TextBlock
-                        Style="{StaticResource SubtleLabelStyle}"
-                        IsTextSelectionEnabled="True"
-                        Text="{x:Bind ViewModel.CachePathText, Mode=OneWay}"
-                        TextWrapping="Wrap" />
 
-                    <StackPanel Margin="0,8,0,0" Orientation="Horizontal" Spacing="8">
+                    <ctk:WrapPanel
+                        Margin="0,8,0,0"
+                        HorizontalSpacing="8"
+                        VerticalSpacing="8">
                         <Button
                             Command="{x:Bind ViewModel.SignInMicrosoftCommand}"
                             Content="Sign in with Microsoft (WAM)"
@@ -43,17 +48,12 @@
                         <Button Command="{x:Bind ViewModel.SignInMicrosoftDeviceCodeCommand}" Content="Microsoft (Device Code)" />
                         <Button Command="{x:Bind ViewModel.SignInGitHubCommand}" Content="Sign in with GitHub" />
                         <Button Command="{x:Bind ViewModel.SignInWithTokenCommand}" Content="Use Access Token..." />
-                    </StackPanel>
+                    </ctk:WrapPanel>
 
-                    <StackPanel Orientation="Horizontal" Spacing="8">
+                    <ctk:WrapPanel HorizontalSpacing="8" VerticalSpacing="8">
                         <Button Command="{x:Bind ViewModel.RefreshCommand}" Content="Refresh Status" />
                         <Button Command="{x:Bind ViewModel.SignOutCommand}" Content="Sign Out" />
-                        <ProgressRing
-                            Width="20"
-                            Height="20"
-                            AutomationProperties.Name="Signing in or refreshing account"
-                            IsActive="{x:Bind ViewModel.IsBusy, Mode=OneWay}" />
-                    </StackPanel>
+                    </ctk:WrapPanel>
                 </StackPanel>
             </Border>
 
@@ -78,33 +78,47 @@
                         FontWeight="Bold"
                         IsTextSelectionEnabled="True"
                         Text="{x:Bind ViewModel.DeviceCodeValue, Mode=OneWay}" />
-                    <StackPanel Orientation="Horizontal" Spacing="8">
+                    <ctk:WrapPanel HorizontalSpacing="8" VerticalSpacing="8">
                         <Button Command="{x:Bind ViewModel.CopyDeviceCodeCommand}" Content="Copy Code" />
                         <Button
                             Command="{x:Bind ViewModel.OpenDeviceCodeUrlCommand}"
                             Content="Open Verification Page"
                             Style="{StaticResource AccentButtonStyle}" />
                         <Button Command="{x:Bind ViewModel.CancelActiveSignInCommand}" Content="Cancel" />
-                    </StackPanel>
+                    </ctk:WrapPanel>
                 </StackPanel>
             </Border>
 
-            <!-- Service Environment -->
-            <Border Style="{StaticResource CardBorderStyle}">
-                <StackPanel Spacing="8">
-                    <TextBlock
-                        AutomationProperties.HeadingLevel="Level2"
-                        FontSize="15"
-                        FontWeight="SemiBold"
-                        Text="Dev Tunnels Service Environment" />
-                    <ComboBox
-                        Width="340"
-                        AutomationProperties.Name="Dev Tunnels service environment"
-                        ItemsSource="{x:Bind ViewModel.EnvironmentChoices}"
-                        SelectedIndex="{x:Bind ViewModel.SelectedEnvironmentIndex, Mode=TwoWay}" />
-                    <TextBlock Style="{StaticResource SubtleLabelStyle}" Text="{x:Bind ViewModel.ServiceUriText, Mode=OneWay}" />
-                </StackPanel>
-            </Border>
+            <!-- Service Environment & Token Cache -->
+            <ctk:SettingsCard
+                Description="{x:Bind ViewModel.ServiceUriText, Mode=OneWay}"
+                Header="Dev Tunnels Service Environment">
+                <ctk:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE774;" />
+                </ctk:SettingsCard.HeaderIcon>
+                <ComboBox
+                    Width="320"
+                    AutomationProperties.Name="Dev Tunnels service environment"
+                    ItemsSource="{x:Bind ViewModel.EnvironmentChoices}"
+                    SelectedIndex="{x:Bind ViewModel.SelectedEnvironmentIndex, Mode=TwoWay}" />
+            </ctk:SettingsCard>
+
+            <ctk:SettingsExpander
+                Description="DPAPI-encrypted local authentication store."
+                Header="Token Cache Location">
+                <ctk:SettingsExpander.HeaderIcon>
+                    <FontIcon Glyph="&#xE8D7;" />
+                </ctk:SettingsExpander.HeaderIcon>
+                <ctk:SettingsExpander.Items>
+                    <ctk:SettingsCard ContentAlignment="Vertical">
+                        <TextBlock
+                            IsTextSelectionEnabled="True"
+                            Style="{StaticResource SubtleLabelStyle}"
+                            Text="{x:Bind ViewModel.CachePathText, Mode=OneWay}"
+                            TextWrapping="Wrap" />
+                    </ctk:SettingsCard>
+                </ctk:SettingsExpander.Items>
+            </ctk:SettingsExpander>
         </StackPanel>
     </ScrollViewer>
 </Page>

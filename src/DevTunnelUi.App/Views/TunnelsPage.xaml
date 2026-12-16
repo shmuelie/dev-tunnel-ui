@@ -2,44 +2,71 @@
     x:Class="DevTunnelUi.App.Views.TunnelsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ani="using:CommunityToolkit.WinUI.Animations"
     xmlns:conv="using:DevTunnelUi.App.Converters"
+    xmlns:ctk="using:CommunityToolkit.WinUI.Controls"
     xmlns:vm="using:DevTunnelUi.ViewModels">
 
-    <Grid RowSpacing="12">
+    <Grid RowSpacing="10">
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
+        <ProgressBar
+            Grid.Row="0"
+            AutomationProperties.Name="Loading tunnels"
+            IsIndeterminate="True"
+            Visibility="{x:Bind conv:XamlBind.Visible(ViewModel.IsBusy), Mode=OneWay}" />
+
         <!-- Command Bar -->
-        <Grid Grid.Row="0" ColumnSpacing="8">
+        <Grid Grid.Row="1" ColumnSpacing="12">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
-            <StackPanel Orientation="Horizontal" Spacing="8">
+            <ctk:WrapPanel HorizontalSpacing="8" VerticalSpacing="8">
                 <TextBox
+                    x:Name="FilterTextBox"
                     x:Uid="TunnelsFilterBox"
                     Width="260"
                     AutomationProperties.Name="Filter tunnels"
                     PlaceholderText="Filter by name, ID, cluster, label..."
-                    Text="{x:Bind ViewModel.SearchQuery, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                <CheckBox
-                    x:Uid="TunnelsOwnedOnly"
+                    TextChanged="FilterTextBox_TextChanged" />
+                <ctk:Segmented
+                    x:Name="ScopeSegmented"
                     VerticalAlignment="Center"
-                    Content="Owned only"
-                    IsChecked="{x:Bind ViewModel.OwnedOnly, Mode=TwoWay}" />
-                <Button x:Uid="TunnelsRefreshButton" Command="{x:Bind ViewModel.RefreshCommand}" Content="Refresh" />
-                <ProgressRing
-                    Width="20"
-                    Height="20"
+                    AutomationProperties.Name="Tunnel ownership filter"
+                    SelectedIndex="0"
+                    SelectionChanged="ScopeSegmented_SelectionChanged">
+                    <ctk:SegmentedItem Content="Owned" Tag="owned" />
+                    <ctk:SegmentedItem Content="All" Tag="all" />
+                </ctk:Segmented>
+                <TextBlock
                     VerticalAlignment="Center"
-                    AutomationProperties.Name="Loading tunnels"
-                    IsActive="{x:Bind ViewModel.IsBusy, Mode=OneWay}" />
-            </StackPanel>
+                    Style="{StaticResource SubtleLabelStyle}"
+                    Text="{x:Bind ViewModel.LastUpdatedText, Mode=OneWay}" />
+                <Button
+                    VerticalAlignment="Center"
+                    AutomationProperties.Name="Refresh tunnels"
+                    Command="{x:Bind ViewModel.RefreshCommand}"
+                    ToolTipService.ToolTip="Refresh tunnels">
+                    <FontIcon FontSize="14" Glyph="&#xE72C;" />
+                </Button>
+                <Button
+                    VerticalAlignment="Center"
+                    Command="{x:Bind ViewModel.RefreshCancelCommand}"
+                    Content="Cancel"
+                    Visibility="{x:Bind conv:XamlBind.Visible(ViewModel.RefreshCommand.IsRunning), Mode=OneWay}" />
+            </ctk:WrapPanel>
 
-            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+            <StackPanel
+                Grid.Column="1"
+                VerticalAlignment="Top"
+                Orientation="Horizontal"
+                Spacing="8">
                 <Button x:Uid="TunnelsQuickHostButton" Command="{x:Bind ViewModel.QuickHostCommand}" Content="Quick Host..." />
                 <Button x:Uid="TunnelsConnectButton" Command="{x:Bind ViewModel.ConnectCommand}" Content="Connect..." />
                 <Button
@@ -50,15 +77,16 @@
             </StackPanel>
         </Grid>
 
-        <!-- Split Master / Detail -->
-        <Grid Grid.Row="1" ColumnSpacing="16">
+        <!-- Resizable Split Master / Detail -->
+        <Grid Grid.Row="2">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="340" />
-                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="340" MinWidth="240" />
+                <ColumnDefinition Width="12" />
+                <ColumnDefinition Width="*" MinWidth="360" />
             </Grid.ColumnDefinitions>
 
             <!-- Tunnel List -->
-            <Border Grid.Column="0" Style="{StaticResource CardBorderStyle}" Padding="8">
+            <Border Grid.Column="0" Padding="8" Style="{StaticResource CardBorderStyle}">
                 <Grid>
                     <TextBlock
                         HorizontalAlignment="Center"
@@ -107,8 +135,14 @@
                 </Grid>
             </Border>
 
+            <ctk:GridSplitter
+                Grid.Column="1"
+                AutomationProperties.Name="Resize tunnel list and detail panes"
+                ResizeBehavior="PreviousAndNext"
+                ResizeDirection="Columns" />
+
             <!-- Tunnel Detail -->
-            <Border Grid.Column="1" Style="{StaticResource CardBorderStyle}">
+            <Border Grid.Column="2" Style="{StaticResource CardBorderStyle}">
                 <Grid>
                     <TextBlock
                         x:Uid="TunnelsSelectPrompt"
@@ -126,10 +160,17 @@
                                     AutomationProperties.HeadingLevel="Level1"
                                     Style="{StaticResource SectionHeaderStyle}"
                                     Text="{x:Bind ViewModel.DetailTitle, Mode=OneWay}" />
-                                <TextBlock Style="{StaticResource SubtleLabelStyle}" Text="{x:Bind ViewModel.DetailMeta, Mode=OneWay}" TextWrapping="Wrap" />
+                                <ctk:MetadataControl
+                                    x:Name="DetailMetadata"
+                                    FontSize="12"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Separator=" • " />
                                 <TextBlock Text="{x:Bind ViewModel.DetailDescription, Mode=OneWay}" TextWrapping="Wrap" />
 
-                                <StackPanel Margin="0,6,0,0" Orientation="Horizontal" Spacing="8">
+                                <ctk:WrapPanel
+                                    Margin="0,6,0,0"
+                                    HorizontalSpacing="8"
+                                    VerticalSpacing="8">
                                     <Button
                                         Command="{x:Bind ViewModel.ToggleHostCommand}"
                                         Content="{x:Bind ViewModel.HostButtonText, Mode=OneWay}"
@@ -139,7 +180,7 @@
                                     <Button Command="{x:Bind ViewModel.CopyCliCommand}" Content="Copy CLI Command" />
                                     <Button Command="{x:Bind ViewModel.MintTokenCommand}" Content="Mint Token" />
                                     <Button Command="{x:Bind ViewModel.DeleteTunnelCommand}" Content="Delete" />
-                                </StackPanel>
+                                </ctk:WrapPanel>
                             </StackPanel>
 
                             <!-- Ports Section -->
@@ -166,6 +207,9 @@
                                     <ItemsRepeater.ItemTemplate>
                                         <DataTemplate x:DataType="vm:PortItemViewModel">
                                             <Border Padding="12" Style="{StaticResource CardBorderStyle}">
+                                                <ani:Implicit.ShowAnimations>
+                                                    <ani:OpacityAnimation Duration="0:0:0.2" From="0" To="1" />
+                                                </ani:Implicit.ShowAnimations>
                                                 <StackPanel Spacing="6">
                                                     <TextBlock FontWeight="SemiBold" Text="{x:Bind HeaderText, Mode=OneWay}" />
                                                     <TextBlock
@@ -173,7 +217,7 @@
                                                         IsTextSelectionEnabled="True"
                                                         Text="{x:Bind PublicUri, Mode=OneWay}"
                                                         Visibility="{x:Bind conv:XamlBind.Visible(HasPublicUri), Mode=OneWay}" />
-                                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                                    <ctk:WrapPanel HorizontalSpacing="6" VerticalSpacing="6">
                                                         <Button
                                                             Command="{x:Bind CopyUrlCommand}"
                                                             Content="Copy URL"
@@ -192,7 +236,7 @@
                                                             Visibility="{x:Bind conv:XamlBind.Visible(HasSshCommand), Mode=OneWay}" />
                                                         <Button Command="{x:Bind EditCommand}" Content="Edit" />
                                                         <Button Command="{x:Bind RemoveCommand}" Content="Remove" />
-                                                    </StackPanel>
+                                                    </ctk:WrapPanel>
                                                 </StackPanel>
                                             </Border>
                                         </DataTemplate>
