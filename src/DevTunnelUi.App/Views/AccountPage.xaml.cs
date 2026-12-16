@@ -11,6 +11,13 @@ public sealed partial class AccountPage : Page
     {
         ViewModel = App.Services.GetRequiredService<AccountViewModel>();
         InitializeComponent();
+
+        foreach (string choice in ViewModel.EnvironmentChoices)
+        {
+            EnvironmentCombo.Items.Add(new ComboBoxItem { Content = choice });
+        }
+
+        EnvironmentCombo.SelectedIndex = ViewModel.SelectedEnvironmentIndex;
     }
 
     public AccountViewModel ViewModel { get; }

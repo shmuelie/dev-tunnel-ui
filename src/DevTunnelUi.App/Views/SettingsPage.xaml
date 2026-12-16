@@ -6,8 +6,15 @@
     xmlns:ctk="using:CommunityToolkit.WinUI.Controls"
     xmlns:vm="using:DevTunnelUi.ViewModels">
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel MaxWidth="920" HorizontalAlignment="Stretch" Spacing="8">
+    <ScrollViewer
+        HorizontalScrollBarVisibility="Disabled"
+        HorizontalScrollMode="Disabled"
+        VerticalScrollBarVisibility="Auto">
+        <StackPanel
+            MaxWidth="920"
+            Padding="0,0,12,0"
+            HorizontalAlignment="Left"
+            Spacing="8">
             <TextBlock
                 x:Uid="SettingsHeader"
                 Margin="0,0,0,8"
@@ -33,8 +40,11 @@
                 <ComboBox
                     Width="200"
                     AutomationProperties.Name="App theme"
-                    ItemsSource="{x:Bind ViewModel.ThemeChoices}"
-                    SelectedIndex="{x:Bind ViewModel.SelectedThemeIndex, Mode=TwoWay}" />
+                    SelectedIndex="{x:Bind ViewModel.SelectedThemeIndex, Mode=TwoWay}">
+                    <ComboBoxItem Content="System default" />
+                    <ComboBoxItem Content="Light" />
+                    <ComboBoxItem Content="Dark" />
+                </ComboBox>
             </ctk:SettingsCard>
 
             <!-- System Tray & Startup -->
@@ -143,8 +153,12 @@
                 <ComboBox
                     Width="180"
                     AutomationProperties.Name="Default port protocol"
-                    ItemsSource="{x:Bind ViewModel.ProtocolChoices}"
-                    SelectedIndex="{x:Bind ViewModel.SelectedProtocolIndex, Mode=TwoWay}" />
+                    SelectedIndex="{x:Bind ViewModel.SelectedProtocolIndex, Mode=TwoWay}">
+                    <ComboBoxItem Content="auto" />
+                    <ComboBoxItem Content="http" />
+                    <ComboBoxItem Content="https" />
+                    <ComboBoxItem Content="ssh" />
+                </ComboBox>
             </ctk:SettingsCard>
 
             <!-- dtssh OpenSSH ProxyCommand Integration -->

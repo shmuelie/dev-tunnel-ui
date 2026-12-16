@@ -42,13 +42,14 @@ public sealed partial class ConnectTunnelDialog : ContentDialog
         };
         clusterIdBox.TextChanged += (_, _) => viewModel.ClusterId = clusterIdBox.Text;
 
-        TextBox tokenBox = new()
+        PasswordBox tokenBox = new()
         {
             Header = "Connect access token (optional)",
             PlaceholderText = "Paste scoped tunnel JWT if required",
-            Text = viewModel.AccessToken,
+            Password = viewModel.AccessToken,
+            PasswordRevealMode = PasswordRevealMode.Peek,
         };
-        tokenBox.TextChanged += (_, _) => viewModel.AccessToken = tokenBox.Text;
+        tokenBox.PasswordChanged += (_, _) => viewModel.AccessToken = tokenBox.Password;
 
         viewModel.PropertyChanged += (_, e) =>
         {

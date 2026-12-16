@@ -5,8 +5,15 @@
     xmlns:conv="using:DevTunnelUi.App.Converters"
     xmlns:ctk="using:CommunityToolkit.WinUI.Controls">
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel MaxWidth="920" HorizontalAlignment="Stretch" Spacing="12">
+    <ScrollViewer
+        HorizontalScrollBarVisibility="Disabled"
+        HorizontalScrollMode="Disabled"
+        VerticalScrollBarVisibility="Auto">
+        <StackPanel
+            MaxWidth="920"
+            Padding="0,0,12,0"
+            HorizontalAlignment="Left"
+            Spacing="12">
             <StackPanel Spacing="2">
                 <TextBlock
                     x:Uid="AccountHeader"
@@ -103,9 +110,9 @@
                         Text="Production"
                         Visibility="{x:Bind conv:XamlBind.Collapsed(ViewModel.ShowEnvironmentSelector), Mode=OneWay}" />
                     <ComboBox
+                        x:Name="EnvironmentCombo"
                         Width="320"
                         AutomationProperties.Name="Dev Tunnels service environment"
-                        ItemsSource="{x:Bind ViewModel.EnvironmentChoices}"
                         SelectedIndex="{x:Bind ViewModel.SelectedEnvironmentIndex, Mode=TwoWay}"
                         Visibility="{x:Bind conv:XamlBind.Visible(ViewModel.ShowEnvironmentSelector), Mode=OneWay}" />
                 </Grid>

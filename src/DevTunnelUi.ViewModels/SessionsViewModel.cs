@@ -209,20 +209,20 @@ public sealed partial class SessionsViewModel : ObservableObject
     [RelayCommand]
     private async Task QuickHostAsync()
     {
-        QuickHostResult? result = await dialogService.ShowQuickHostAsync(settingsStore.Current.DefaultPortProtocol);
-        if (result is null)
-        {
-            return;
-        }
-
-        if (result.Ports.Length == 0)
-        {
-            messenger.Send(new BannerMessage("Invalid ports", "Enter at least one valid port number.", BannerSeverity.Warning));
-            return;
-        }
-
         try
         {
+            QuickHostResult? result = await dialogService.ShowQuickHostAsync(settingsStore.Current.DefaultPortProtocol);
+            if (result is null)
+            {
+                return;
+            }
+
+            if (result.Ports.Length == 0)
+            {
+                messenger.Send(new BannerMessage("Invalid ports", "Enter at least one valid port number.", BannerSeverity.Warning));
+                return;
+            }
+
             await sessionManager.QuickHostAsync(
                 result.Ports,
                 result.Protocol,
@@ -239,14 +239,14 @@ public sealed partial class SessionsViewModel : ObservableObject
     [RelayCommand]
     private async Task ConnectAsync()
     {
-        ConnectTunnelResult? result = await dialogService.ShowConnectTunnelAsync();
-        if (result is null || string.IsNullOrWhiteSpace(result.TunnelId))
-        {
-            return;
-        }
-
         try
         {
+            ConnectTunnelResult? result = await dialogService.ShowConnectTunnelAsync();
+            if (result is null || string.IsNullOrWhiteSpace(result.TunnelId))
+            {
+                return;
+            }
+
             await sessionManager.StartConnectingAsync(
                 result.TunnelId,
                 result.ClusterId,

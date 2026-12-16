@@ -30,9 +30,13 @@ public sealed partial class AddAccessRuleDialog : ContentDialog
         {
             Header = "Rule type",
             HorizontalAlignment = HorizontalAlignment.Stretch,
-            ItemsSource = viewModel.EntryTypes,
-            SelectedIndex = viewModel.SelectedEntryTypeIndex,
         };
+        foreach (var entryType in viewModel.EntryTypes)
+        {
+            typeCombo.Items.Add(new ComboBoxItem { Content = entryType.ToString() });
+        }
+
+        typeCombo.SelectedIndex = viewModel.SelectedEntryTypeIndex;
         typeCombo.SelectionChanged += (_, _) => viewModel.SelectedEntryTypeIndex = typeCombo.SelectedIndex;
 
         TextBox subjectsBox = new()

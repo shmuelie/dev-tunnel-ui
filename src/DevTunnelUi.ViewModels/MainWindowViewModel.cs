@@ -57,7 +57,10 @@ public sealed partial class MainWindowViewModel
     public event EventHandler<NavigateMessage>? NavigationWithParameterRequested;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AccountStatusAutomationName))]
     public partial string AccountStatusText { get; set; }
+
+    public string AccountStatusAutomationName => $"Account: {AccountStatusText}";
 
     [ObservableProperty]
     public partial string EnvironmentBadgeText { get; set; }
@@ -66,10 +69,16 @@ public sealed partial class MainWindowViewModel
     public partial bool IsOnline { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NetworkStatusAutomationName))]
     public partial string NetworkStatusText { get; set; }
 
+    public string NetworkStatusAutomationName => $"Network: {NetworkStatusText}";
+
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SessionBadgeAutomationName))]
     public partial string SessionBadgeText { get; set; }
+
+    public string SessionBadgeAutomationName => $"Sessions: {SessionBadgeText}";
 
     [ObservableProperty]
     public partial string SelectedNavTag { get; set; }

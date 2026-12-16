@@ -146,6 +146,7 @@ public sealed partial class MainWindow : Window
     private void GlobalSearchBox_QuerySubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args)
     {
         string query = args.QueryText?.Trim() ?? string.Empty;
+        sender.Text = string.Empty;
         NavigateTo("tunnels", query);
     }
 
