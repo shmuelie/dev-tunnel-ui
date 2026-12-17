@@ -3,6 +3,8 @@ using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using DevTunnelUi.Core.Abstractions;
 using DevTunnelUi.Core.Models;
+using DevTunnelUi.Core.Settings;
+using DevTunnelUi.Core.Ssh;
 using DevTunnelUi.ViewModels.Abstractions;
 using DevTunnelUi.ViewModels.Messages;
 
@@ -12,12 +14,15 @@ public sealed partial class MainWindowViewModel
     : ObservableObject,
       IRecipient<BannerMessage>,
       IRecipient<NavigateMessage>,
+      IRecipient<SettingsChangedMessage>,
       IDisposable
 {
     private readonly IDevTunnelAuthService authService;
     private readonly ITunnelSessionManager sessionManager;
     private readonly IUiDispatcher dispatcher;
     private readonly IMessenger messenger;
+    private readonly IAppSettingsStore? settingsStore;
+    private readonly IDtsshService dtsshService;
 
     private (bool IsSignedIn, string? Username, DevTunnelEnvironment Environment) lastSessionState;
 
@@ -25,12 +30,16 @@ public sealed partial class MainWindowViewModel
         IDevTunnelAuthService authService,
         ITunnelSessionManager sessionManager,
         IUiDispatcher dispatcher,
-        IMessenger messenger)
+        IMessenger messenger,
+        IAppSettingsStore? settingsStore = null,
+        IDtsshService? dtsshService = null)
     {
         this.authService = authService;
         this.sessionManager = sessionManager;
         this.dispatcher = dispatcher;
         this.messenger = messenger;
+        this.settingsStore = settingsStore;
+        this.dtsshService = dtsshService ?? new DtsshService();
 
         AccountStatusText = "Checking sign-in...";
         EnvironmentBadgeText = FormatEnvironmentBadge(authService.CurrentEnvironment);
@@ -49,7 +58,9 @@ public sealed partial class MainWindowViewModel
 
         messenger.Register<BannerMessage>(this);
         messenger.Register<NavigateMessage>(this);
+        messenger.Register<SettingsChangedMessage>(this);
         UpdateHeaderStatus();
+        RefreshDtsshAvailability();
     }
 
     public event EventHandler<string>? NavigationRequested;
@@ -97,6 +108,29 @@ public sealed partial class MainWindowViewModel
 
     [ObservableProperty]
     public partial bool ShowBannerAccountAction { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsDtsshAvailable { get; set; }
+
+    public void RefreshDtsshAvailability(string? configuredPath = null)
+    {
+        string? effectivePath = configuredPath ?? settingsStore?.Current.DtsshExecutablePath;
+        bool available = dtsshService.Detect(effectivePath).IsAvailable;
+        IsDtsshAvailable = available;
+
+        if (!available && string.Equals(SelectedNavTag, "ssh", StringComparison.OrdinalIgnoreCase))
+        {
+            SelectedNavTag = "tunnels";
+            NavigateMessage fallback = new("tunnels");
+            NavigationWithParameterRequested?.Invoke(this, fallback);
+            NavigationRequested?.Invoke(this, "tunnels");
+        }
+    }
+
+    public void Receive(SettingsChangedMessage message)
+    {
+        dispatcher.TryEnqueue(() => RefreshDtsshAvailability(message.Settings.DtsshExecutablePath));
+    }
 
     public void UpdateNetworkStatus(bool isOnline, string? connectionType = null)
     {

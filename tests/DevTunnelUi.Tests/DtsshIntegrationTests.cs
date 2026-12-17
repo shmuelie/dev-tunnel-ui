@@ -8,6 +8,7 @@ using DevTunnelUi.Tests.Fakes;
 using DevTunnelUi.ViewModels;
 using DevTunnelUi.ViewModels.Abstractions;
 using DevTunnelUi.ViewModels.Dialogs;
+using DevTunnelUi.ViewModels.Messages;
 using Microsoft.DevTunnels.Contracts;
 using Xunit;
 
@@ -263,26 +264,288 @@ public sealed class DtsshIntegrationTests
         Assert.True(vm.HasErrors);
     }
 
+    [Fact]
+    public void DtsshService_SupportsOpenSshTokensIdentityFileAndSafeHostPatterns()
+    {
+        DtsshService service = new(_ => false, () => null);
+
+        string snippet = service.BuildSshConfigSnippet(
+            "dev.local.example",
+            "dev-local.usw2",
+            port: 2222,
+            userName: "root",
+            connectTimeoutSeconds: 45,
+            useOpenSshTokens: true,
+            identityFile: @"C:\Users\dev user\.ssh\id_ed25519");
+
+        Assert.Contains("Host dev.local.example", snippet);
+        Assert.Contains("HostName dev-local.usw2", snippet);
+        Assert.Contains("User root", snippet);
+        Assert.Contains("Port 2222", snippet);
+        Assert.Contains("IdentityFile \"C:\\Users\\dev user\\.ssh\\id_ed25519\"", snippet);
+        Assert.Contains("ProxyCommand dtssh devtunnel connect %h --port %p --connect-timeout 45", snippet);
+
+        Assert.Equal("*.usw2", DtsshService.ValidateHostAlias("*.usw2"));
+        Assert.Throws<ArgumentException>(() => DtsshService.ValidateHostAlias("*"));
+    }
+
+    [Fact]
+    public async Task SshConfigFileEditor_ParsesManagedAndUserEntriesAndSupportsRenameAndRemoval()
+    {
+        SshConfigFileEditor editor = new();
+        string tempDir = Path.Combine(Path.GetTempPath(), $"dtssh-parse-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempDir);
+        string configPath = Path.Combine(tempDir, "config");
+
+        try
+        {
+            string initial = """
+                Host regular-server
+                    HostName 10.0.0.5
+                    User ops
+
+                Host dev.local.example
+                    HostName dev-local.usw2
+                    User root
+                    Port 22
+                    ProxyCommand dtssh devtunnel connect %h --port %p
+                """;
+            await File.WriteAllTextAsync(configPath, initial);
+
+            string managedSnippet = """
+                Host dt-api
+                    HostName api-123.usw2
+                    Port 2222
+                    ProxyCommand dtssh devtunnel connect %h --port %p
+                """;
+            await editor.SaveManagedEntryAsync("dt-api", managedSnippet, configPath);
+
+            IReadOnlyList<SshConfigEntry> entries = await editor.ReadEntriesAsync(configPath);
+            Assert.Equal(2, entries.Count);
+
+            SshConfigEntry userEntry = Assert.Single(entries, e => !e.IsManaged);
+            Assert.Equal("dev.local.example", userEntry.HostAlias);
+            Assert.Equal("dev-local.usw2", userEntry.HostName);
+            Assert.Equal("root", userEntry.User);
+            Assert.Equal((ushort)22, userEntry.Port);
+            Assert.True(userEntry.UsesOpenSshTokens);
+
+            SshConfigEntry managedEntry = Assert.Single(entries, e => e.IsManaged);
+            Assert.Equal("dt-api", managedEntry.HostAlias);
+            Assert.Equal((ushort)2222, managedEntry.Port);
+
+            // Rename managed entry from dt-api -> dt-api-v2.
+            string renamedSnippet = """
+                Host dt-api-v2
+                    HostName api-123.usw2
+                    Port 2222
+                    ProxyCommand dtssh devtunnel connect %h --port %p
+                """;
+            await editor.SaveManagedEntryAsync("dt-api-v2", renamedSnippet, previousHostAlias: "dt-api", configPath: configPath);
+            entries = await editor.ReadEntriesAsync(configPath);
+            Assert.Equal(2, entries.Count);
+            Assert.DoesNotContain(entries, e => e.HostAlias == "dt-api");
+            Assert.Contains(entries, e => e.HostAlias == "dt-api-v2" && e.IsManaged);
+
+            // Remove managed entry and confirm user blocks stay intact.
+            await editor.RemoveManagedEntryAsync("dt-api-v2", configPath);
+            string afterRemove = await File.ReadAllTextAsync(configPath);
+            Assert.Contains("Host regular-server", afterRemove);
+            Assert.Contains("Host dev.local.example", afterRemove);
+            Assert.DoesNotContain("dt-api-v2", afterRemove);
+        }
+        finally
+        {
+            Directory.Delete(tempDir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void MainWindowViewModel_TogglesDtsshVisibilityAndFallsBackFromSshPage()
+    {
+        WeakReferenceMessenger messenger = new();
+        FakeAuthService auth = new();
+        FakeTunnelManagementClient fakeMgmt = new();
+        TraceSourceRingBuffer trace = new();
+        FakeManagementClientFactory mgmtFactory = new(fakeMgmt);
+        DevTunnelManagementService mgmt = new(mgmtFactory, trace);
+        TunnelSessionManager sessions = new(mgmt, mgmtFactory, new FakeTunnelConnectionFactory(), trace);
+        InMemorySettingsStore settings = new();
+
+        bool dtsshInstalled = false;
+        DtsshService dtssh = new(
+            p => dtsshInstalled && p.EndsWith("dtssh.exe", StringComparison.OrdinalIgnoreCase),
+            () => @"C:\Tools");
+
+        using MainWindowViewModel vm = new(auth, sessions, new ImmediateUiDispatcher(), messenger, settings, dtssh);
+        Assert.False(vm.IsDtsshAvailable);
+
+        // Installing dtssh and refreshing settings reveals the SSH nav item.
+        dtsshInstalled = true;
+        messenger.Send(new SettingsChangedMessage(settings.Current));
+        Assert.True(vm.IsDtsshAvailable);
+
+        // Navigating to ssh then losing dtssh navigates back to tunnels.
+        string? lastNav = null;
+        vm.NavigationRequested += (_, tag) => lastNav = tag;
+        vm.SelectedNavTag = "ssh";
+
+        dtsshInstalled = false;
+        messenger.Send(new SettingsChangedMessage(settings.Current));
+        Assert.False(vm.IsDtsshAvailable);
+        Assert.Equal("tunnels", vm.SelectedNavTag);
+        Assert.Equal("tunnels", lastNav);
+    }
+
+    [Fact]
+    public async Task SshConfigViewModel_LoadsEntriesQuickFillsSavesLaunchesAndRemoves()
+    {
+        WeakReferenceMessenger messenger = new();
+        FakeAuthService auth = new();
+        FakeTunnelManagementClient fakeMgmt = new();
+        fakeMgmt.Tunnels.Add(new Tunnel
+        {
+            TunnelId = "t-box",
+            ClusterId = "usw2",
+            Name = "my-devbox",
+            Ports = [new TunnelPort { PortNumber = 22, Protocol = "ssh" }],
+        });
+
+        TraceSourceRingBuffer trace = new();
+        FakeManagementClientFactory mgmtFactory = new(fakeMgmt);
+        DevTunnelManagementService mgmt = new(mgmtFactory, trace);
+        InMemorySettingsStore settings = new();
+        FakeClipboardLauncher clipboard = new();
+        RecordingTerminalLauncher terminal = new();
+        FakeDialogService dialogs = new() { NextConfirm = true };
+
+        DtsshService dtssh = new(
+            p => string.Equals(p, @"C:\Tools\dtssh.exe", StringComparison.OrdinalIgnoreCase),
+            () => @"C:\Tools");
+
+        string tempDir = Path.Combine(Path.GetTempPath(), $"dtssh-sshvm-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempDir);
+        string configPath = Path.Combine(tempDir, "config");
+
+        try
+        {
+            await File.WriteAllTextAsync(configPath, """
+                Host existing-dt
+                    HostName existing.usw2
+                    Port 22
+                    ProxyCommand dtssh devtunnel connect %h --port %p
+                """);
+
+            TestConfigEditor editor = new(new SshConfigFileEditor(), configPath);
+            SshConfigViewModel vm = new(
+                auth,
+                mgmt,
+                settings,
+                dtssh,
+                editor,
+                dialogs,
+                clipboard,
+                terminal,
+                new ImmediateUiDispatcher(),
+                messenger);
+
+            await vm.OnNavigatedToAsync();
+
+            Assert.Single(vm.Entries);
+            Assert.False(vm.Entries[0].IsManaged);
+            Assert.Single(vm.TunnelCandidates);
+
+            // Quick-fill from tunnel candidate.
+            vm.SelectedTunnelCandidateIndex = 0;
+            Assert.Equal("dt-my-devbox", vm.HostAlias);
+            Assert.Equal("t-box.usw2", vm.HostName);
+            Assert.Equal(22, vm.PortNumber);
+            Assert.Contains("ProxyCommand dtssh devtunnel connect %h --port %p", vm.PreviewSnippet);
+
+            // Toggle global tunnel name.
+            vm.UseGlobalTunnelName = true;
+            Assert.Equal("my-devbox", vm.HostName);
+
+            // Save managed entry to ~/.ssh/config.
+            vm.UserName = "ubuntu";
+            await vm.SaveEntryCommand.ExecuteAsync(null);
+            Assert.Equal(2, vm.Entries.Count);
+            Assert.NotNull(vm.SelectedEntry);
+            Assert.Equal("dt-my-devbox", vm.SelectedEntry!.HostAlias);
+            Assert.True(vm.CanRemoveSelected);
+
+            // Launch saved entry uses short ssh <alias>.
+            vm.OpenSshTerminalCommand.Execute(null);
+            Assert.Single(terminal.HostLaunches);
+            Assert.Equal("dt-my-devbox", terminal.HostLaunches[0]);
+
+            // Copy SSH command for saved entry copies `ssh <alias>`.
+            vm.CopySshCommandCommand.Execute(null);
+            Assert.Contains("ssh dt-my-devbox", clipboard.CopiedTexts);
+
+            // Collision with unmanaged user alias is rejected cleanly.
+            vm.NewEntryCommand.Execute(null);
+            vm.HostAlias = "existing-dt";
+            vm.HostName = "other.usw2";
+            await vm.SaveEntryCommand.ExecuteAsync(null);
+            Assert.True(vm.HasValidationError);
+
+            // Remove managed entry.
+            vm.SelectedEntry = vm.Entries.First(e => e.IsManaged);
+            await vm.RemoveSelectedEntryCommand.ExecuteAsync(null);
+            Assert.Single(vm.Entries);
+            Assert.Equal("existing-dt", vm.Entries[0].HostAlias);
+
+            vm.OnNavigatedFrom();
+        }
+        finally
+        {
+            Directory.Delete(tempDir, recursive: true);
+        }
+    }
+
     private sealed class RecordingTerminalLauncher : ISshTerminalLauncher
     {
         public List<(string ProxyCommand, string Destination)> Launches { get; } = [];
+        public List<string> HostLaunches { get; } = [];
 
         public void LaunchSshWithProxyCommand(string proxyCommand, string destination) =>
             Launches.Add((proxyCommand, destination));
+
+        public void LaunchSshHost(string hostAlias) =>
+            HostLaunches.Add(hostAlias);
     }
 
     private sealed class TestConfigEditor(SshConfigFileEditor inner, string configPath) : ISshConfigFileEditor
     {
         public string DefaultConfigPath => configPath;
 
+        public IReadOnlyList<SshConfigEntry> ParseDtsshEntries(string content) =>
+            inner.ParseDtsshEntries(content);
+
+        public Task<IReadOnlyList<SshConfigEntry>> ReadEntriesAsync(
+            string? path = null,
+            CancellationToken cancellationToken = default) =>
+            inner.ReadEntriesAsync(path ?? configPath, cancellationToken);
+
         public string UpsertManagedBlock(string existingContent, string hostAlias, string snippet) =>
             inner.UpsertManagedBlock(existingContent, hostAlias, snippet);
+
+        public string RemoveManagedBlock(string existingContent, string hostAlias) =>
+            inner.RemoveManagedBlock(existingContent, hostAlias);
 
         public Task<string> SaveManagedEntryAsync(
             string hostAlias,
             string snippet,
             string? path = null,
+            string? previousHostAlias = null,
             CancellationToken cancellationToken = default) =>
-            inner.SaveManagedEntryAsync(hostAlias, snippet, path ?? configPath, cancellationToken);
+            inner.SaveManagedEntryAsync(hostAlias, snippet, path ?? configPath, previousHostAlias, cancellationToken);
+
+        public Task<string> RemoveManagedEntryAsync(
+            string hostAlias,
+            string? path = null,
+            CancellationToken cancellationToken = default) =>
+            inner.RemoveManagedEntryAsync(hostAlias, path ?? configPath, cancellationToken);
     }
 }

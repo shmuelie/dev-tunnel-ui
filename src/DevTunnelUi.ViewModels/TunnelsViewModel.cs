@@ -1159,6 +1159,7 @@ public sealed partial class TunnelsViewModel : AsyncPageViewModelBase
     {
         public static NullSshTerminalLauncher Instance { get; } = new();
         public void LaunchSshWithProxyCommand(string proxyCommand, string destination) { }
+        public void LaunchSshHost(string hostAlias) { }
     }
 
     private bool IsHostingLocally(Tunnel tunnel) =>
