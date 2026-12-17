@@ -11,6 +11,7 @@ public static class ViewModelServiceCollectionExtensions
         services.AddSingleton<MainWindowViewModel>();
         services.AddSingleton<TunnelsViewModel>();
         services.AddSingleton<SessionsViewModel>();
+        services.AddSingleton<SshConfigViewModel>();
         services.AddSingleton<AccountViewModel>();
         services.AddSingleton<DiagnosticsViewModel>();
         services.AddSingleton<SettingsViewModel>();

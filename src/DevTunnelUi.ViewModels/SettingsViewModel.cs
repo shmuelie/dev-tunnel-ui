@@ -355,6 +355,10 @@ public sealed partial class SettingsViewModel : ObservableObject
         DtsshDetectionResult result = dtsshService.Detect(DtsshExecutablePath);
         IsDtsshAvailable = result.IsAvailable;
         DtsshStatusText = result.StatusText;
+        messenger.Send(new SettingsChangedMessage(settingsStore.Current with
+        {
+            DtsshExecutablePath = string.IsNullOrWhiteSpace(DtsshExecutablePath) ? null : DtsshExecutablePath.Trim(),
+        }));
     }
 
     private int? ParseOptionalDtsshTimeout(out string? error)

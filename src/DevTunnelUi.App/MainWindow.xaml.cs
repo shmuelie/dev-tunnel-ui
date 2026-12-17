@@ -126,6 +126,7 @@ public sealed partial class MainWindow : Window
         Type pageType = tag.ToLowerInvariant() switch
         {
             "sessions" => typeof(SessionsPage),
+            "ssh" => typeof(SshPage),
             "account" => typeof(AccountPage),
             "diagnostics" => typeof(DiagnosticsPage),
             "settings" => typeof(SettingsPage),

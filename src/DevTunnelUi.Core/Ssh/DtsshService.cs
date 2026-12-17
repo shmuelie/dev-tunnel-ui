@@ -16,8 +16,17 @@ public interface IDtsshService
     bool IsSshPortCandidate(TunnelPort port);
     string BuildDefaultHostAlias(Tunnel tunnel, ushort port);
     string BuildProxyCommand(string tunnelTarget, ushort port = 22, string? executablePath = null, int? connectTimeoutSeconds = null);
+    string BuildOpenSshTokenProxyCommand(string? executablePath = null, int? connectTimeoutSeconds = null);
     string BuildSshCommand(string tunnelTarget, ushort port = 22, string? userName = null, string? executablePath = null, int? connectTimeoutSeconds = null);
-    string BuildSshConfigSnippet(string hostAlias, string tunnelTarget, ushort port = 22, string? userName = null, string? executablePath = null, int? connectTimeoutSeconds = null);
+    string BuildSshConfigSnippet(
+        string hostAlias,
+        string tunnelTarget,
+        ushort port = 22,
+        string? userName = null,
+        string? executablePath = null,
+        int? connectTimeoutSeconds = null,
+        bool useOpenSshTokens = false,
+        string? identityFile = null);
 }
 
 public sealed class DtsshService : IDtsshService
@@ -204,6 +213,30 @@ public sealed class DtsshService : IDtsshService
         return sb.ToString();
     }
 
+    public string BuildOpenSshTokenProxyCommand(
+        string? executablePath = null,
+        int? connectTimeoutSeconds = null)
+    {
+        if (connectTimeoutSeconds is { } timeout
+            && (timeout < MinConnectTimeoutSeconds || timeout > MaxConnectTimeoutSeconds))
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(connectTimeoutSeconds),
+                $"Connect timeout must be between {MinConnectTimeoutSeconds} and {MaxConnectTimeoutSeconds} seconds.");
+        }
+
+        string exe = FormatExecutableToken(executablePath);
+        StringBuilder sb = new();
+        sb.Append(exe).Append(" devtunnel connect %h --port %p");
+
+        if (connectTimeoutSeconds is { } validTimeout)
+        {
+            sb.Append(" --connect-timeout ").Append(validTimeout);
+        }
+
+        return sb.ToString();
+    }
+
     public string BuildSshCommand(
         string tunnelTarget,
         ushort port = 22,
@@ -231,11 +264,20 @@ public sealed class DtsshService : IDtsshService
         ushort port = 22,
         string? userName = null,
         string? executablePath = null,
-        int? connectTimeoutSeconds = null)
+        int? connectTimeoutSeconds = null,
+        bool useOpenSshTokens = false,
+        string? identityFile = null)
     {
         string alias = ValidateHostAlias(hostAlias);
         string target = ValidateNoControlOrWhitespace(tunnelTarget, nameof(tunnelTarget));
-        string proxy = BuildProxyCommand(target, port, executablePath, connectTimeoutSeconds);
+        if (port == 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(port), "Port must be between 1 and 65535.");
+        }
+
+        string proxy = useOpenSshTokens
+            ? BuildOpenSshTokenProxyCommand(executablePath, connectTimeoutSeconds)
+            : BuildProxyCommand(target, port, executablePath, connectTimeoutSeconds);
 
         StringBuilder sb = new();
         sb.Append("Host ").AppendLine(alias);
@@ -246,6 +288,17 @@ public sealed class DtsshService : IDtsshService
             sb.Append("    User ").AppendLine(cleanUser);
         }
 
+        if (useOpenSshTokens)
+        {
+            sb.Append("    Port ").Append(port).AppendLine();
+        }
+
+        if (!string.IsNullOrWhiteSpace(identityFile))
+        {
+            string formattedIdentity = FormatPathToken(identityFile, nameof(identityFile));
+            sb.Append("    IdentityFile ").AppendLine(formattedIdentity);
+        }
+
         sb.Append("    ProxyCommand ").Append(proxy);
         return sb.ToString();
     }
@@ -253,12 +306,19 @@ public sealed class DtsshService : IDtsshService
     public static string ValidateHostAlias(string? hostAlias)
     {
         string trimmed = ValidateNoControlOrWhitespace(hostAlias, nameof(hostAlias));
+        if (string.Equals(trimmed, "*", StringComparison.Ordinal))
+        {
+            throw new ArgumentException(
+                "Host alias cannot be a bare '*' wildcard because it would match every SSH host.",
+                nameof(hostAlias));
+        }
+
         foreach (char ch in trimmed)
         {
-            if (!(char.IsAsciiLetterOrDigit(ch) || ch is '-' or '_' or '.'))
+            if (!(char.IsAsciiLetterOrDigit(ch) || ch is '-' or '_' or '.' or '*' or '?'))
             {
                 throw new ArgumentException(
-                    "Host alias may only contain ASCII letters, digits, '.', '_', or '-'.",
+                    "Host alias may only contain ASCII letters, digits, '.', '_', '-', '*', or '?'.",
                     nameof(hostAlias));
             }
         }
@@ -273,10 +333,20 @@ public sealed class DtsshService : IDtsshService
             return "dtssh";
         }
 
-        string trimmed = executablePath.Trim().Trim('"');
+        return FormatPathToken(executablePath, nameof(executablePath));
+    }
+
+    private static string FormatPathToken(string pathValue, string paramName)
+    {
+        string trimmed = pathValue.Trim().Trim('"');
+        if (string.IsNullOrWhiteSpace(trimmed))
+        {
+            throw new ArgumentException("Path cannot be empty.", paramName);
+        }
+
         if (trimmed.Any(c => char.IsControl(c) || c == '"'))
         {
-            throw new ArgumentException("Executable path contains invalid characters.", nameof(executablePath));
+            throw new ArgumentException("Path contains invalid characters.", paramName);
         }
 
         return trimmed.Any(char.IsWhiteSpace) ? $"\"{trimmed}\"" : trimmed;

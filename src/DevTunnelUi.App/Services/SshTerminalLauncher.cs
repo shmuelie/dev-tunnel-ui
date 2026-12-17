@@ -42,6 +42,38 @@ public sealed class SshTerminalLauncher : ISshTerminalLauncher
         Process.Start(sshInfo);
     }
 
+    public void LaunchSshHost(string hostAlias)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(hostAlias);
+
+        string? wtPath = FindOnPath("wt.exe");
+        if (!string.IsNullOrWhiteSpace(wtPath))
+        {
+            ProcessStartInfo wtInfo = new()
+            {
+                FileName = wtPath,
+                UseShellExecute = false,
+            };
+            wtInfo.ArgumentList.Add("new-tab");
+            wtInfo.ArgumentList.Add("--title");
+            wtInfo.ArgumentList.Add($"SSH {hostAlias}");
+            wtInfo.ArgumentList.Add("--");
+            wtInfo.ArgumentList.Add("ssh.exe");
+            wtInfo.ArgumentList.Add(hostAlias);
+            Process.Start(wtInfo);
+            return;
+        }
+
+        ProcessStartInfo sshInfo = new()
+        {
+            FileName = "ssh.exe",
+            UseShellExecute = false,
+            CreateNoWindow = false,
+        };
+        sshInfo.ArgumentList.Add(hostAlias);
+        Process.Start(sshInfo);
+    }
+
     private static string? FindOnPath(string fileName)
     {
         string? path = Environment.GetEnvironmentVariable("PATH");

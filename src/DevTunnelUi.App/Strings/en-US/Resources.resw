@@ -51,6 +51,9 @@
   <data name="NavSessions.Content" xml:space="preserve">
     <value>Active Sessions</value>
   </data>
+  <data name="NavSsh.Content" xml:space="preserve">
+    <value>SSH (dtssh)</value>
+  </data>
   <data name="NavAccount.Content" xml:space="preserve">
     <value>Account</value>
   </data>
@@ -134,5 +137,8 @@
   </data>
   <data name="DiagnosticsHeader.Text" xml:space="preserve">
     <value>Quotas, Clusters &amp; Diagnostics</value>
+  </data>
+  <data name="SshHeader.Text" xml:space="preserve">
+    <value>SSH Configuration (dtssh)</value>
   </data>
 </root>
