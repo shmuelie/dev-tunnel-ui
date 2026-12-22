@@ -14,20 +14,38 @@ namespace DevTunnelUi.ViewModels;
 public sealed partial class PinnedTunnelItemViewModel : ObservableObject
 {
     private readonly Func<PinnedTunnelItemViewModel, Task> onUnpin;
+    private readonly Func<PinnedTunnelItemViewModel, bool, Task>? onToggleAutoHost;
+    private bool suppressToggleCallback;
 
     public PinnedTunnelItemViewModel(
         PinnedTunnelEntry entry,
-        Func<PinnedTunnelItemViewModel, Task> onUnpin)
+        Func<PinnedTunnelItemViewModel, Task> onUnpin,
+        Func<PinnedTunnelItemViewModel, bool, Task>? onToggleAutoHost = null)
     {
         Entry = entry;
         this.onUnpin = onUnpin;
+        this.onToggleAutoHost = onToggleAutoHost;
         Label = $"{entry.DisplayName ?? entry.TunnelId} ({entry.TunnelId}.{entry.ClusterId})";
+        suppressToggleCallback = true;
+        AutoHostOnStartup = entry.AutoHostOnStartup;
+        suppressToggleCallback = false;
     }
 
     public PinnedTunnelEntry Entry { get; }
 
     [ObservableProperty]
     public partial string Label { get; set; }
+
+    [ObservableProperty]
+    public partial bool AutoHostOnStartup { get; set; }
+
+    partial void OnAutoHostOnStartupChanged(bool value)
+    {
+        if (!suppressToggleCallback && onToggleAutoHost is not null)
+        {
+            _ = onToggleAutoHost(this, value);
+        }
+    }
 
     [RelayCommand]
     private Task UnpinAsync() => onUnpin(this);
@@ -93,7 +111,14 @@ public sealed partial class SettingsViewModel : ObservableObject
     public partial int SelectedThemeIndex { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowAutoHostStartupTaskHint))]
     public partial bool StartWithWindows { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowAutoHostStartupTaskHint))]
+    public partial bool HasAutoHostTunnels { get; set; }
+
+    public bool ShowAutoHostStartupTaskHint => HasAutoHostTunnels && !StartWithWindows;
 
     [ObservableProperty]
     public partial bool IsStartupSupported { get; set; }
@@ -432,15 +457,33 @@ public sealed partial class SettingsViewModel : ObservableObject
         clipboard.OpenUrl(target);
     }
 
+    private Task TogglePinnedAutoHostAsync(PinnedTunnelItemViewModel item, bool enable) =>
+        RunSettingOperationAsync(async () =>
+        {
+            List<PinnedTunnelEntry> next = settingsStore.Current.PinnedTunnels
+                .Select(p =>
+                    string.Equals(p.TunnelId, item.Entry.TunnelId, StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(p.ClusterId, item.Entry.ClusterId, StringComparison.OrdinalIgnoreCase)
+                        ? p with { AutoHostOnStartup = enable }
+                        : p)
+                .ToList();
+
+            AppSettings updated = settingsStore.Current with { PinnedTunnels = next };
+            await settingsStore.SaveAsync(updated);
+            messenger.Send(new SettingsChangedMessage(updated));
+            HasAutoHostTunnels = next.Any(p => p.AutoHostOnStartup);
+        }, "Failed to update auto-host setting");
+
     private void SyncPinnedTunnels(IReadOnlyList<PinnedTunnelEntry> pinned)
     {
         PinnedTunnels.Clear();
         foreach (PinnedTunnelEntry entry in pinned)
         {
-            PinnedTunnels.Add(new PinnedTunnelItemViewModel(entry, UnpinTunnelAsync));
+            PinnedTunnels.Add(new PinnedTunnelItemViewModel(entry, UnpinTunnelAsync, TogglePinnedAutoHostAsync));
         }
 
         HasPinnedTunnels = PinnedTunnels.Count > 0;
+        HasAutoHostTunnels = pinned.Any(p => p.AutoHostOnStartup);
     }
 
     private sealed class NullClipboardLauncher : IClipboardLauncher

@@ -12,7 +12,7 @@ On the **Tunnels** page you can:
 - **Filter & search**: Switch between **Owned** and **All** tunnels, filter live by name, tunnel ID, cluster, or label, or use the global search box in the title bar.
 - **Create tunnels**: Specify an optional global name, description, cluster, labels, initial ports, and access policy. Newly created tunnels are **private (owner-only)** by default.
 - **Quick Host**: Create and immediately start hosting a tunnel for one or more local ports in a single step.
-- **Pin to Tray**: Pin frequently used tunnels so you can start hosting them directly from the system tray's **Quick Host (Pinned)** menu.
+- **Pin to Tray & Auto-host on Startup**: Pin frequently used tunnels so you can launch them from the tray's **Quick Host (Pinned)** menu, and toggle **Auto-host on Startup** (from the **Tunnels** page or **Settings**) to automatically resume hosting designated tunnels whenever DevTunnel UI launches (with one-shot offline-reconnect retry).
 - **Mint Scoped Tokens**: Generate a short-lived tunnel JWT (`connect`, `host`, or `manage`) and copy it to the clipboard.
 
 ## Port Forwarding

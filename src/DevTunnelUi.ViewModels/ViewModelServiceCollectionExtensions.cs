@@ -9,6 +9,7 @@ public static class ViewModelServiceCollectionExtensions
     {
         services.AddSingleton<IMessenger>(WeakReferenceMessenger.Default);
         services.AddSingleton<MainWindowViewModel>();
+        services.AddSingleton<StartupAutoHostCoordinator>();
         services.AddSingleton<TunnelsViewModel>();
         services.AddSingleton<SessionsViewModel>();
         services.AddSingleton<SshConfigViewModel>();
