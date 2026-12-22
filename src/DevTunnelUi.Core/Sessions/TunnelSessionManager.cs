@@ -13,8 +13,14 @@ using Microsoft.DevTunnels.Ssh.Tcp;
 
 namespace DevTunnelUi.Core.Sessions;
 
+internal interface IRetryingTunnelConnection
+{
+    event EventHandler<RetryingTunnelConnectionEventArgs>? RetryingTunnelConnection;
+}
+
 public sealed class TunnelSessionManager : ITunnelSessionManager
 {
+    public const int MaxInitialConnectRetryAttempts = 3;
     private const int MaxSessionEvents = 40;
 
     private readonly IDevTunnelManagementService managementService;
@@ -78,13 +84,22 @@ public sealed class TunnelSessionManager : ITunnelSessionManager
             tokenScopes: [TunnelAccessScopes.Host, TunnelAccessScopes.Connect],
             cancellationToken).ConfigureAwait(false)
             ?? tunnel;
+        freshTunnel.Ports ??= [];
 
         string clusterId = freshTunnel.ClusterId ?? tunnel.ClusterId ?? "default";
         string key = BuildSessionKey(TunnelSessionKind.Host, clusterId, freshTunnel.TunnelId!);
 
         if (sessions.TryGetValue(key, out LiveSession? existing))
         {
-            return existing.BuildSnapshot();
+            if (existing.Status != ConnectionStatus.Disconnected)
+            {
+                return existing.BuildSnapshot();
+            }
+
+            if (sessions.TryRemove(key, out LiveSession? stale))
+            {
+                await DisposeLiveSessionAsync(stale).ConfigureAwait(false);
+            }
         }
 
         ITunnelManagementClient mgmtClient = managementClientFactory.CreateClient();
@@ -239,7 +254,15 @@ public sealed class TunnelSessionManager : ITunnelSessionManager
 
         if (sessions.TryGetValue(key, out LiveSession? existing))
         {
-            return existing.BuildSnapshot();
+            if (existing.Status != ConnectionStatus.Disconnected)
+            {
+                return existing.BuildSnapshot();
+            }
+
+            if (sessions.TryRemove(key, out LiveSession? stale))
+            {
+                await DisposeLiveSessionAsync(stale).ConfigureAwait(false);
+            }
         }
 
         ITunnelManagementClient mgmtClient = managementClientFactory.CreateClient();
@@ -337,12 +360,11 @@ public sealed class TunnelSessionManager : ITunnelSessionManager
 
         if (host is TunnelConnection conn)
         {
-            conn.RetryingTunnelConnection += (_, e) =>
-            {
-                live.RecordEvent($"Retrying connection (attempt #{e.AttemptNumber}, delay {e.Delay.TotalSeconds:0.#}s)...");
-                traceBuffer.Log(TraceEventType.Warning, "Host", $"{live.DisplayName}: retry #{e.AttemptNumber} ({e.Exception?.Message}).");
-                RaiseSessionsChanged();
-            };
+            conn.RetryingTunnelConnection += (_, e) => HandleRetryingConnection(live, e);
+        }
+        else if (host is IRetryingTunnelConnection retrying)
+        {
+            retrying.RetryingTunnelConnection += (_, e) => HandleRetryingConnection(live, e);
         }
     }
 
@@ -367,13 +389,64 @@ public sealed class TunnelSessionManager : ITunnelSessionManager
 
         if (client is TunnelConnection conn)
         {
-            conn.RetryingTunnelConnection += (_, e) =>
-            {
-                live.RecordEvent($"Retrying client connection (attempt #{e.AttemptNumber})...");
-                traceBuffer.Log(TraceEventType.Warning, "Client", $"{live.DisplayName}: retry #{e.AttemptNumber} ({e.Exception?.Message}).");
-                RaiseSessionsChanged();
-            };
+            conn.RetryingTunnelConnection += (_, e) => HandleRetryingConnection(live, e);
         }
+        else if (client is IRetryingTunnelConnection retrying)
+        {
+            retrying.RetryingTunnelConnection += (_, e) => HandleRetryingConnection(live, e);
+        }
+    }
+
+    private void HandleRetryingConnection(LiveSession live, RetryingTunnelConnectionEventArgs e)
+    {
+        string? errorMessage = e.Exception?.Message;
+        bool nonTransient = IsNonTransientConnectException(e.Exception);
+        bool initialLimitReached = !live.HasConnected && e.AttemptNumber >= MaxInitialConnectRetryAttempts;
+
+        if (nonTransient || initialLimitReached)
+        {
+            e.Retry = false;
+            string reason = nonTransient
+                ? $"Non-transient error: {errorMessage ?? e.Exception?.GetType().Name}"
+                : $"Initial connection failed after {e.AttemptNumber} attempt(s){(string.IsNullOrWhiteSpace(errorMessage) ? string.Empty : $": {errorMessage}")}";
+            live.UpdateStatus(live.Status, errorMessage ?? reason);
+            live.RecordEvent($"Stopped retrying ({reason}).");
+            traceBuffer.Log(TraceEventType.Error, live.Kind.ToString(), $"{live.DisplayName}: stopping retries at attempt #{e.AttemptNumber} ({reason}).");
+            RaiseSessionsChanged();
+            return;
+        }
+
+        string detail = string.IsNullOrWhiteSpace(errorMessage) ? string.Empty : $" — {errorMessage}";
+        live.UpdateStatus(live.Status, errorMessage ?? live.ErrorMessage);
+        live.RecordEvent($"Retrying connection (attempt #{e.AttemptNumber}, delay {e.Delay.TotalSeconds:0.#}s){detail}");
+        traceBuffer.Log(TraceEventType.Warning, live.Kind.ToString(), $"{live.DisplayName}: retry #{e.AttemptNumber} ({errorMessage}).");
+        RaiseSessionsChanged();
+    }
+
+    internal static bool IsNonTransientConnectException(Exception? exception)
+    {
+        if (exception is null)
+        {
+            return false;
+        }
+
+        if (exception is AggregateException aggregate)
+        {
+            return aggregate.InnerExceptions.Any(IsNonTransientConnectException);
+        }
+
+        if (exception is MemberAccessException
+            or TypeLoadException
+            or TypeInitializationException
+            or BadImageFormatException
+            or InvalidProgramException
+            or NotSupportedException
+            or NotImplementedException)
+        {
+            return true;
+        }
+
+        return exception.InnerException is not null && IsNonTransientConnectException(exception.InnerException);
     }
 
     private void OnStatusChanged(LiveSession live, ConnectionStatusChangedEventArgs e)
@@ -462,6 +535,7 @@ public sealed class TunnelSessionManager : ITunnelSessionManager
         public DateTimeOffset StartedAt { get; }
         public DateTimeOffset LastUpdatedAt { get; private set; }
         public ConnectionStatus Status { get; private set; }
+        public bool HasConnected { get; private set; }
         public string? ErrorMessage { get; private set; }
         public Tunnel Tunnel { get; private set; }
 
@@ -484,6 +558,11 @@ public sealed class TunnelSessionManager : ITunnelSessionManager
             lock (sync)
             {
                 Status = status;
+                if (status == ConnectionStatus.Connected)
+                {
+                    HasConnected = true;
+                }
+
                 ErrorMessage = error;
                 LastUpdatedAt = DateTimeOffset.UtcNow;
             }

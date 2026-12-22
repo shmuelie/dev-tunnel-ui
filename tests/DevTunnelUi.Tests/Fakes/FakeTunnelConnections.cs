@@ -8,7 +8,7 @@ using Microsoft.DevTunnels.Ssh.Tcp.Events;
 
 namespace DevTunnelUi.Tests.Fakes;
 
-internal sealed class FakeTunnelHost : ITunnelHost
+internal sealed class FakeTunnelHost : ITunnelHost, IRetryingTunnelConnection
 {
     public bool ForwardConnectionsToLocalPorts { get; set; }
     public ConnectionStatus ConnectionStatus { get; private set; } = ConnectionStatus.None;
@@ -17,8 +17,10 @@ internal sealed class FakeTunnelHost : ITunnelHost
     public bool Disposed { get; private set; }
     public Tunnel? ConnectedTunnel { get; private set; }
     public Exception? FailConnectWith { get; set; }
+    public Func<FakeTunnelHost, Tunnel, TunnelConnectionOptions?, CancellationToken, Task>? OnConnectAsync { get; set; }
 
     public event EventHandler<ConnectionStatusChangedEventArgs>? ConnectionStatusChanged;
+    public event EventHandler<RetryingTunnelConnectionEventArgs>? RetryingTunnelConnection;
     public event EventHandler<ForwardedPortConnectingEventArgs>? ForwardedPortConnecting
     {
         add { }
@@ -54,6 +56,11 @@ internal sealed class FakeTunnelHost : ITunnelHost
 
     public Task ConnectAsync(Tunnel tunnel, TunnelConnectionOptions? options, CancellationToken cancellation)
     {
+        if (OnConnectAsync is not null)
+        {
+            return OnConnectAsync(this, tunnel, options, cancellation);
+        }
+
         if (FailConnectWith is not null)
         {
             throw FailConnectWith;
@@ -62,6 +69,19 @@ internal sealed class FakeTunnelHost : ITunnelHost
         ConnectedTunnel = tunnel;
         SetStatus(ConnectionStatus.Connected, null);
         return Task.CompletedTask;
+    }
+
+    public RetryingTunnelConnectionEventArgs SimulateRetry(Exception error, int attemptNumber, TimeSpan? delay = null)
+    {
+        RetryingTunnelConnectionEventArgs args = new(error, attemptNumber, delay ?? TimeSpan.FromSeconds(1));
+        RetryingTunnelConnection?.Invoke(this, args);
+        return args;
+    }
+
+    public void SimulateConnected(Tunnel tunnel)
+    {
+        ConnectedTunnel = tunnel;
+        SetStatus(ConnectionStatus.Connected, null);
     }
 
     public Task RefreshPortsAsync(CancellationToken cancellation)
@@ -87,7 +107,7 @@ internal sealed class FakeTunnelHost : ITunnelHost
     }
 }
 
-internal sealed class FakeTunnelClient : ITunnelClient
+internal sealed class FakeTunnelClient : ITunnelClient, IRetryingTunnelConnection
 {
     public IReadOnlyCollection<TunnelConnectionMode> ConnectionModes { get; } = [TunnelConnectionMode.TunnelRelay];
     public bool AcceptLocalConnectionsForForwardedPorts { get; set; }
@@ -99,6 +119,7 @@ internal sealed class FakeTunnelClient : ITunnelClient
     public Tunnel? ConnectedTunnel { get; private set; }
 
     public event EventHandler<ConnectionStatusChangedEventArgs>? ConnectionStatusChanged;
+    public event EventHandler<RetryingTunnelConnectionEventArgs>? RetryingTunnelConnection;
     public event EventHandler<ForwardedPortConnectingEventArgs>? ForwardedPortConnecting
     {
         add { }
@@ -151,6 +172,13 @@ internal sealed class FakeTunnelClient : ITunnelClient
 
     public void SimulateDisconnect(Exception error) => SetStatus(ConnectionStatus.Disconnected, error);
 
+    public RetryingTunnelConnectionEventArgs SimulateRetry(Exception error, int attemptNumber, TimeSpan? delay = null)
+    {
+        RetryingTunnelConnectionEventArgs args = new(error, attemptNumber, delay ?? TimeSpan.FromSeconds(1));
+        RetryingTunnelConnection?.Invoke(this, args);
+        return args;
+    }
+
     private void SetStatus(ConnectionStatus next, Exception? ex)
     {
         ConnectionStatus prev = ConnectionStatus;
@@ -171,11 +199,17 @@ internal sealed class FakeTunnelConnectionFactory : ITunnelConnectionFactory
     public List<FakeTunnelHost> CreatedHosts { get; } = [];
     public List<FakeTunnelClient> CreatedClients { get; } = [];
     public Exception? FailNextHostConnectWith { get; set; }
+    public Func<FakeTunnelHost, Tunnel, TunnelConnectionOptions?, CancellationToken, Task>? OnNextHostConnectAsync { get; set; }
 
     public ITunnelHost CreateHost(ITunnelManagementClient managementClient, TraceSource trace)
     {
-        FakeTunnelHost host = new() { FailConnectWith = FailNextHostConnectWith };
+        FakeTunnelHost host = new()
+        {
+            FailConnectWith = FailNextHostConnectWith,
+            OnConnectAsync = OnNextHostConnectAsync,
+        };
         FailNextHostConnectWith = null;
+        OnNextHostConnectAsync = null;
         CreatedHosts.Add(host);
         return host;
     }

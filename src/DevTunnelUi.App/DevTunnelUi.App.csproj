@@ -35,9 +35,14 @@
   </PropertyGroup>
 
   <ItemGroup Condition="'$(PublishAot)' == 'true'">
-    <!-- Keep DevTunnels contract and management DTOs intact for SDK internal JSON serialization. -->
+    <!-- Keep DevTunnels contract, management, connection, SSH, and CNG types intact for SDK internal reflection. -->
     <TrimmerRootAssembly Include="Microsoft.DevTunnels.Contracts" />
     <TrimmerRootAssembly Include="Microsoft.DevTunnels.Management" />
+    <TrimmerRootAssembly Include="Microsoft.DevTunnels.Connections" />
+    <TrimmerRootAssembly Include="Microsoft.DevTunnels.Ssh" />
+    <TrimmerRootAssembly Include="Microsoft.DevTunnels.Ssh.Tcp" />
+    <TrimmerRootAssembly Include="System.Security.Cryptography.Cng" />
+    <TrimmerRootDescriptor Include="TrimmerRoots.xml" />
     <!-- Strip local build machine paths from the Native AOT PE CodeView RSDS debug record. -->
     <LinkerArg Include="/PDBALTPATH:%_PDB%" />
   </ItemGroup>

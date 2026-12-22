@@ -12,6 +12,10 @@ All notable changes to DevTunnel UI will be documented in this file.
 - `EnableAotAnalyzer` and `EnableTrimAnalyzer` across `Core`, `ViewModels`, and `App`.
 - Optional `dtssh` OpenSSH `ProxyCommand` integration: `PATH`/custom executable detection and `--connect-timeout` setting in Settings (with CLI token cache interoperability hint), dedicated conditional **SSH (`dtssh`)** configuration view when `dtssh` is installed (listing/editing/removing `~/.ssh/config` `Host` entries with `%h`/`%p` OpenSSH tokens, Dev Tunnel quick-fill, live preview, and one-click terminal launch), plus `TunnelsPage` port actions.
 
+### Fixed
+- Native AOT Release builds now root `Microsoft.DevTunnels.{Connections,Ssh,Ssh.Tcp}`, `System.Security.Cryptography.Cng`, and `System.Security.Cryptography.ECDiffieHellmanCng` (via `TrimmerRoots.xml`) and normalize null `Tunnel.Ports` before hosting (#43).
+- Bounded initial-connect retries, immediate retry cancellation on non-transient runtime errors, retry error propagation to Active Sessions and tray warnings, and `ConnectionStatus`-aware badges/counts/actions across Tunnels, Active Sessions, and the system tray (#44).
+
 ## [0.1.0] - 2026-12-14
 
 ### Added

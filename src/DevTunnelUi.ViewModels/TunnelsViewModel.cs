@@ -10,6 +10,7 @@ using DevTunnelUi.Core.Ssh;
 using DevTunnelUi.ViewModels.Abstractions;
 using DevTunnelUi.ViewModels.Dialogs;
 using DevTunnelUi.ViewModels.Messages;
+using Microsoft.DevTunnels.Connections;
 using Microsoft.DevTunnels.Contracts;
 
 namespace DevTunnelUi.ViewModels;
@@ -605,7 +606,8 @@ public sealed partial class TunnelsViewModel : AsyncPageViewModelBase
         IsBusy = true;
         try
         {
-            if (IsHostingLocally(tunnel))
+            TunnelSessionSnapshot? hostSession = FindLocalSession(tunnel, TunnelSessionKind.Host);
+            if (hostSession is { IsActive: true })
             {
                 await sessionManager.StopHostingAsync(tunnel.TunnelId!, tunnel.ClusterId!);
                 Messenger.Send(new BannerMessage("Stopped hosting", tunnel.TunnelId!, BannerSeverity.Informational));
@@ -735,7 +737,7 @@ public sealed partial class TunnelsViewModel : AsyncPageViewModelBase
         IsBusy = true;
         try
         {
-            if (IsHostingLocally(tunnel))
+            if (FindLocalSession(tunnel, TunnelSessionKind.Host) is not null)
             {
                 await sessionManager.StopHostingAsync(tunnel.TunnelId!, tunnel.ClusterId!);
             }
@@ -927,20 +929,16 @@ public sealed partial class TunnelsViewModel : AsyncPageViewModelBase
 
         foreach (Tunnel t in filtered)
         {
-            bool hostingHere = activeSessions.Any(s =>
+            TunnelSessionSnapshot? hostSession = activeSessions.FirstOrDefault(s =>
                 s.Kind == TunnelSessionKind.Host
-                && string.Equals(s.TunnelId, t.TunnelId, StringComparison.OrdinalIgnoreCase));
-            bool connectedHere = activeSessions.Any(s =>
+                && string.Equals(s.TunnelId, t.TunnelId, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(s.ClusterId, t.ClusterId, StringComparison.OrdinalIgnoreCase));
+            TunnelSessionSnapshot? clientSession = activeSessions.FirstOrDefault(s =>
                 s.Kind == TunnelSessionKind.Client
-                && string.Equals(s.TunnelId, t.TunnelId, StringComparison.OrdinalIgnoreCase));
+                && string.Equals(s.TunnelId, t.TunnelId, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(s.ClusterId, t.ClusterId, StringComparison.OrdinalIgnoreCase));
 
-            string badge = (hostingHere, connectedHere) switch
-            {
-                (true, true) => "HOSTING · CLIENT",
-                (true, false) => "HOSTING",
-                (false, true) => "CONNECTED",
-                _ => (t.Status?.HostConnectionCount?.Current ?? 0) > 0 ? "REMOTE HOST" : string.Empty,
-            };
+            string badge = FormatSessionBadge(hostSession, clientSession, t);
 
             string labels = t.Labels is { Length: > 0 } ? $" · {string.Join(", ", t.Labels)}" : string.Empty;
             ulong portCount = t.Ports is not null ? (ulong)t.Ports.Length : (t.Status?.PortCount?.Current ?? 0);
@@ -990,7 +988,14 @@ public sealed partial class TunnelsViewModel : AsyncPageViewModelBase
         DetailMeta = $"{DetailClusterText}  ·  {DetailLabelsText}  ·  {DetailExpiresText}  ·  {DetailConnectionsText}";
         DetailDescription = string.IsNullOrWhiteSpace(tunnel.Description) ? "No description." : tunnel.Description;
 
-        HostButtonText = IsHostingLocally(tunnel) ? "Stop Hosting" : "Start Hosting";
+        TunnelSessionSnapshot? hostSession = FindLocalSession(tunnel, TunnelSessionKind.Host);
+        HostButtonText = hostSession switch
+        {
+            { IsConnected: true } => "Stop Hosting",
+            { IsConnecting: true } => "Cancel Hosting",
+            { Status: ConnectionStatus.Disconnected } => "Retry Hosting",
+            _ => "Start Hosting",
+        };
 
         bool isPinned = settingsStore.Current.PinnedTunnels.Any(p =>
             string.Equals(p.TunnelId, tunnel.TunnelId, StringComparison.OrdinalIgnoreCase)
@@ -1163,10 +1168,52 @@ public sealed partial class TunnelsViewModel : AsyncPageViewModelBase
     }
 
     private bool IsHostingLocally(Tunnel tunnel) =>
-        sessionManager.Sessions.Any(s =>
-            s.Kind == TunnelSessionKind.Host
+        FindLocalSession(tunnel, TunnelSessionKind.Host) is { IsConnected: true };
+
+    private TunnelSessionSnapshot? FindLocalSession(Tunnel tunnel, TunnelSessionKind kind) =>
+        sessionManager.Sessions.FirstOrDefault(s =>
+            s.Kind == kind
             && string.Equals(s.TunnelId, tunnel.TunnelId, StringComparison.OrdinalIgnoreCase)
             && string.Equals(s.ClusterId, tunnel.ClusterId, StringComparison.OrdinalIgnoreCase));
+
+    private static string FormatSessionBadge(
+        TunnelSessionSnapshot? hostSession,
+        TunnelSessionSnapshot? clientSession,
+        Tunnel tunnel)
+    {
+        if (hostSession is { IsConnected: true } && clientSession is { IsConnected: true })
+        {
+            return "HOSTING · CLIENT";
+        }
+
+        string? hostBadge = hostSession switch
+        {
+            { IsConnected: true } => "HOSTING",
+            { IsConnecting: true } when !string.IsNullOrWhiteSpace(hostSession.ErrorMessage) => "HOSTING (RETRYING)",
+            { IsConnecting: true } => "CONNECTING",
+            { Status: ConnectionStatus.Disconnected } when !string.IsNullOrWhiteSpace(hostSession.ErrorMessage) => "HOST FAILED",
+            { Status: ConnectionStatus.Disconnected } => "HOST DISCONNECTED",
+            _ => null,
+        };
+
+        string? clientBadge = clientSession switch
+        {
+            { IsConnected: true } => "CONNECTED",
+            { IsConnecting: true } when !string.IsNullOrWhiteSpace(clientSession.ErrorMessage) => "CLIENT (RETRYING)",
+            { IsConnecting: true } => "CLIENT CONNECTING",
+            { Status: ConnectionStatus.Disconnected } when !string.IsNullOrWhiteSpace(clientSession.ErrorMessage) => "CLIENT FAILED",
+            { Status: ConnectionStatus.Disconnected } => "CLIENT DISCONNECTED",
+            _ => null,
+        };
+
+        return (hostBadge, clientBadge) switch
+        {
+            (not null, not null) => $"{hostBadge} · {clientBadge}",
+            (not null, null) => hostBadge,
+            (null, not null) => clientBadge,
+            _ => (tunnel.Status?.HostConnectionCount?.Current ?? 0) > 0 ? "REMOTE HOST" : string.Empty,
+        };
+    }
 
     private void OnSessionsChanged(object? sender, EventArgs e) =>
         Dispatcher.TryEnqueue(() =>

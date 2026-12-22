@@ -630,4 +630,91 @@ public sealed class ViewModelTests
         vm.OpenAccountCommand.Execute(null);
         Assert.Equal("account", lastNav?.PageTag);
     }
+
+    [Fact]
+    public async Task TunnelsAndSessionsViewModels_ReflectConnectingRetryingAndDisconnectedHostStatus()
+    {
+        WeakReferenceMessenger messenger = new();
+        FakeAuthService auth = new();
+        FakeTunnelManagementClient fakeMgmt = new();
+        fakeMgmt.Tunnels.Add(new Tunnel
+        {
+            TunnelId = "shared-id",
+            ClusterId = "usw2",
+            Name = "west-app",
+            Ports = [new TunnelPort { PortNumber = 8080, Protocol = TunnelProtocol.Http }],
+        });
+        fakeMgmt.Tunnels.Add(new Tunnel
+        {
+            TunnelId = "shared-id",
+            ClusterId = "eus",
+            Name = "east-app",
+        });
+
+        FakeManagementClientFactory mgmtFactory = new(fakeMgmt);
+        TraceSourceRingBuffer trace = new();
+        DevTunnelManagementService mgmt = new(mgmtFactory, trace);
+        TaskCompletionSource hostEnteredConnect = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource releaseConnect = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        FakeTunnelConnectionFactory connFactory = new()
+        {
+            OnNextHostConnectAsync = async (host, tunnel, _, _) =>
+            {
+                hostEnteredConnect.TrySetResult();
+                await releaseConnect.Task;
+                host.SimulateConnected(tunnel);
+            },
+        };
+        TunnelSessionManager sessions = new(mgmt, mgmtFactory, connFactory, trace);
+        InMemorySettingsStore settings = new();
+        FakeDialogService dialogs = new();
+        FakeClipboardLauncher clipboard = new();
+
+        TunnelsViewModel tunnelsVm = new(auth, mgmt, sessions, settings, dialogs, clipboard, new ImmediateUiDispatcher(), messenger);
+        SessionsViewModel sessionsVm = new(sessions, settings, dialogs, clipboard, new ImmediateUiDispatcher(), messenger);
+        await tunnelsVm.ActivateAsync();
+        sessionsVm.Activate();
+
+        tunnelsVm.SelectedTunnel = tunnelsVm.FilteredTunnels.Single(t => t.Tunnel.ClusterId == "usw2");
+
+        // Start hosting in the background so we can inspect Connecting + Retrying states.
+        Task hostTask = sessions.StartHostingAsync(fakeMgmt.Tunnels[0]);
+        await hostEnteredConnect.Task.WaitAsync(TimeSpan.FromSeconds(2));
+
+        // While connecting (not yet connected): never shows HOSTING, active counts stay 0, different cluster unaffected.
+        Assert.Equal("CONNECTING", tunnelsVm.FilteredTunnels.Single(t => t.Tunnel.ClusterId == "usw2").LiveBadge);
+        Assert.Equal(string.Empty, tunnelsVm.FilteredTunnels.Single(t => t.Tunnel.ClusterId == "eus").LiveBadge);
+        Assert.Equal("Cancel Hosting", tunnelsVm.HostButtonText);
+        Assert.Equal(0, sessionsVm.ActiveHostCount);
+        Assert.Equal(0, sessionsVm.TotalForwardedPortCount);
+        Assert.Equal("Cancel Hosting", Assert.Single(sessionsVm.Sessions).StopButtonText);
+
+        // Simulate transient retry failure: surfaces warning ErrorMessage in SessionsViewModel and RETRYING badge.
+        connFactory.CreatedHosts[0].SimulateRetry(new IOException("Relay timeout"), attemptNumber: 1);
+        Assert.Equal("HOSTING (RETRYING)", tunnelsVm.FilteredTunnels.Single(t => t.Tunnel.ClusterId == "usw2").LiveBadge);
+        Assert.Equal(0, sessionsVm.ActiveHostCount);
+        Assert.True(Assert.Single(sessionsVm.Sessions).HasError);
+        Assert.Equal("Relay timeout", Assert.Single(sessionsVm.Sessions).ErrorMessage);
+
+        // Complete connection: badge becomes HOSTING, counts increment, error clears.
+        releaseConnect.SetResult();
+        await hostTask;
+        Assert.Equal("HOSTING", tunnelsVm.FilteredTunnels.Single(t => t.Tunnel.ClusterId == "usw2").LiveBadge);
+        Assert.Equal("Stop Hosting", tunnelsVm.HostButtonText);
+        Assert.Equal(1, sessionsVm.ActiveHostCount);
+        Assert.Equal(1, sessionsVm.TotalForwardedPortCount);
+        Assert.False(Assert.Single(sessionsVm.Sessions).HasError);
+
+        // Simulate disconnect with error: badge becomes HOST FAILED, button becomes Retry Hosting, counts drop to 0.
+        connFactory.CreatedHosts[0].SimulateDisconnect(new IOException("Relay dropped"));
+        Assert.Equal("HOST FAILED", tunnelsVm.FilteredTunnels.Single(t => t.Tunnel.ClusterId == "usw2").LiveBadge);
+        Assert.Equal("Retry Hosting", tunnelsVm.HostButtonText);
+        Assert.Equal(0, sessionsVm.ActiveHostCount);
+        Assert.Equal(0, sessionsVm.TotalForwardedPortCount);
+        Assert.True(Assert.Single(sessionsVm.Sessions).HasError);
+        Assert.Equal("Dismiss", Assert.Single(sessionsVm.Sessions).StopButtonText);
+
+        tunnelsVm.Deactivate();
+        sessionsVm.Deactivate();
+    }
 }

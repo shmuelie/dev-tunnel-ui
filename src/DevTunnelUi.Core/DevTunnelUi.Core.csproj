@@ -9,6 +9,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="DevTunnelUi.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Microsoft.DevTunnels.Contracts" />
     <PackageReference Include="Microsoft.DevTunnels.Management" />
     <PackageReference Include="Microsoft.DevTunnels.Connections" />
