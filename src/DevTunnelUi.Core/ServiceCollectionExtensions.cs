@@ -26,6 +26,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IDtsshService, DtsshService>();
         services.AddSingleton<ISshConfigFileEditor, SshConfigFileEditor>();
         services.AddSingleton<ILocalSshServerService, LocalSshServerService>();
+        services.AddSingleton<IUserModeSshServerManager, UserModeSshServerManager>();
         return services;
     }
 }

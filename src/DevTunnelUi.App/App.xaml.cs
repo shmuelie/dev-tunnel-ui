@@ -5,6 +5,7 @@ using DevTunnelUi.Core.Abstractions;
 using DevTunnelUi.Core.Diagnostics;
 using DevTunnelUi.Core.Models;
 using DevTunnelUi.Core.Settings;
+using DevTunnelUi.Core.Ssh;
 using DevTunnelUi.ViewModels;
 using DevTunnelUi.ViewModels.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
@@ -98,6 +99,16 @@ public partial class App : Application
         catch (Exception ex)
         {
             trace.Log(TraceEventType.Warning, "App", $"Error during session cleanup: {ex.Message}");
+        }
+
+        try
+        {
+            IUserModeSshServerManager userSshd = Services.GetRequiredService<IUserModeSshServerManager>();
+            await userSshd.StopAsync();
+        }
+        catch (Exception ex)
+        {
+            trace.Log(TraceEventType.Warning, "App", $"Error stopping user-mode sshd: {ex.Message}");
         }
 
         if (mainWindow is not null)

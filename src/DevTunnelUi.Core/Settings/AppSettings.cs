@@ -9,23 +9,32 @@ public enum AppThemePreference
     Dark,
 }
 
+public enum MachineSshHostMode
+{
+    UserMode,
+    SystemService,
+}
+
 public sealed record WindowBoundsState(int X, int Y, int Width, int Height, bool IsMaximized);
 
 public sealed record AppSettings
 {
-    public DevTunnelEnvironment Environment { get; init; } = DevTunnelEnvironment.Production;
-    public AppThemePreference Theme { get; init; } = AppThemePreference.System;
-    public bool ShareCliTokenCache { get; init; } = true;
-    public bool StartWithWindows { get; init; }
-    public bool StartMinimizedToTray { get; init; }
-    public bool MinimizeToTrayOnClose { get; init; } = true;
-    public bool EnableToastNotifications { get; init; } = true;
-    public bool AutoReconnect { get; init; } = true;
-    public string DefaultPortProtocol { get; init; } = "auto";
-    public string? DtsshExecutablePath { get; init; }
-    public int? DtsshConnectTimeoutSeconds { get; init; }
-    public WindowBoundsState? WindowBounds { get; init; }
-    public List<PinnedTunnelEntry> PinnedTunnels { get; init; } = [];
+    public DevTunnelEnvironment Environment { get; set; } = DevTunnelEnvironment.Production;
+    public AppThemePreference Theme { get; set; } = AppThemePreference.System;
+    public bool ShareCliTokenCache { get; set; } = true;
+    public bool StartWithWindows { get; set; }
+    public bool StartMinimizedToTray { get; set; }
+    public bool MinimizeToTrayOnClose { get; set; } = true;
+    public bool EnableToastNotifications { get; set; } = true;
+    public bool AutoReconnect { get; set; } = true;
+    public string DefaultPortProtocol { get; set; } = "auto";
+    public string? DtsshExecutablePath { get; set; }
+    public int? DtsshConnectTimeoutSeconds { get; set; }
+    public MachineSshHostMode MachineSshHostMode { get; set; } = MachineSshHostMode.UserMode;
+    public ushort UserModeSshPort { get; set; } = 2222;
+    public string? UserModeSshdExecutablePath { get; set; }
+    public WindowBoundsState? WindowBounds { get; set; }
+    public List<PinnedTunnelEntry> PinnedTunnels { get; set; } = [];
 }
 
 public interface IAppSettingsStore
