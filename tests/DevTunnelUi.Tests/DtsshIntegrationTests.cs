@@ -362,7 +362,7 @@ public sealed class DtsshIntegrationTests
     }
 
     [Fact]
-    public void MainWindowViewModel_TogglesDtsshVisibilityAndFallsBackFromSshPage()
+    public void MainWindowViewModel_TracksDtsshAvailabilityWhileKeepingSshNavigationAlwaysAccessible()
     {
         WeakReferenceMessenger messenger = new();
         FakeAuthService auth = new();
@@ -381,12 +381,11 @@ public sealed class DtsshIntegrationTests
         using MainWindowViewModel vm = new(auth, sessions, new ImmediateUiDispatcher(), messenger, settings, dtssh);
         Assert.False(vm.IsDtsshAvailable);
 
-        // Installing dtssh and refreshing settings reveals the SSH nav item.
         dtsshInstalled = true;
         messenger.Send(new SettingsChangedMessage(settings.Current));
         Assert.True(vm.IsDtsshAvailable);
 
-        // Navigating to ssh then losing dtssh navigates back to tunnels.
+        // Staying on unified SSH page does not redirect away even if dtssh is unavailable.
         string? lastNav = null;
         vm.NavigationRequested += (_, tag) => lastNav = tag;
         vm.SelectedNavTag = "ssh";
@@ -394,8 +393,8 @@ public sealed class DtsshIntegrationTests
         dtsshInstalled = false;
         messenger.Send(new SettingsChangedMessage(settings.Current));
         Assert.False(vm.IsDtsshAvailable);
-        Assert.Equal("tunnels", vm.SelectedNavTag);
-        Assert.Equal("tunnels", lastNav);
+        Assert.Equal("ssh", vm.SelectedNavTag);
+        Assert.Null(lastNav);
     }
 
     [Fact]

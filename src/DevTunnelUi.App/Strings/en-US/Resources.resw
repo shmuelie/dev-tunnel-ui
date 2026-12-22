@@ -52,7 +52,7 @@
     <value>Active Sessions</value>
   </data>
   <data name="NavSsh.Content" xml:space="preserve">
-    <value>SSH (dtssh)</value>
+    <value>SSH</value>
   </data>
   <data name="NavAccount.Content" xml:space="preserve">
     <value>Account</value>
@@ -139,6 +139,6 @@
     <value>Quotas, Clusters &amp; Diagnostics</value>
   </data>
   <data name="SshHeader.Text" xml:space="preserve">
-    <value>SSH Configuration (dtssh)</value>
+    <value>SSH</value>
   </data>
 </root>
