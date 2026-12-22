@@ -115,16 +115,7 @@ public sealed partial class MainWindowViewModel
     public void RefreshDtsshAvailability(string? configuredPath = null)
     {
         string? effectivePath = configuredPath ?? settingsStore?.Current.DtsshExecutablePath;
-        bool available = dtsshService.Detect(effectivePath).IsAvailable;
-        IsDtsshAvailable = available;
-
-        if (!available && string.Equals(SelectedNavTag, "ssh", StringComparison.OrdinalIgnoreCase))
-        {
-            SelectedNavTag = "tunnels";
-            NavigateMessage fallback = new("tunnels");
-            NavigationWithParameterRequested?.Invoke(this, fallback);
-            NavigationRequested?.Invoke(this, "tunnels");
-        }
+        IsDtsshAvailable = dtsshService.Detect(effectivePath).IsAvailable;
     }
 
     public void Receive(SettingsChangedMessage message)

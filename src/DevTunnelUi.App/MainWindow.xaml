@@ -161,9 +161,8 @@
                 <NavigationViewItem
                     x:Uid="NavSsh"
                     AutomationProperties.AutomationId="NavSsh"
-                    Content="SSH (dtssh)"
-                    Tag="ssh"
-                    Visibility="{x:Bind conv:XamlBind.Visible(ViewModel.IsDtsshAvailable), Mode=OneWay}">
+                    Content="SSH"
+                    Tag="ssh">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE756;" />
                     </NavigationViewItem.Icon>

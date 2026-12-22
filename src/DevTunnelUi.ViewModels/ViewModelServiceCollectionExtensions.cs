@@ -13,6 +13,7 @@ public static class ViewModelServiceCollectionExtensions
         services.AddSingleton<TunnelsViewModel>();
         services.AddSingleton<SessionsViewModel>();
         services.AddSingleton<SshConfigViewModel>();
+        services.AddSingleton<SshHostViewModel>();
         services.AddSingleton<AccountViewModel>();
         services.AddSingleton<DiagnosticsViewModel>();
         services.AddSingleton<SettingsViewModel>();

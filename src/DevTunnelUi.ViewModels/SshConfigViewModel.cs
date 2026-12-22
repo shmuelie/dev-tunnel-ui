@@ -106,6 +106,12 @@ public sealed partial class SshConfigViewModel : AsyncPageViewModelBase
     public ObservableCollection<SshTunnelCandidate> TunnelCandidates { get; } = [];
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowDtsshMissingHint))]
+    public partial bool IsDtsshAvailable { get; set; }
+
+    public bool ShowDtsshMissingHint => !IsDtsshAvailable;
+
+    [ObservableProperty]
     public partial string DtsshStatusText { get; set; }
 
     [ObservableProperty]
@@ -596,9 +602,10 @@ public sealed partial class SshConfigViewModel : AsyncPageViewModelBase
     {
         AppSettings s = settingsStore.Current;
         DtsshDetectionResult detection = dtsshService.Detect(s.DtsshExecutablePath);
+        IsDtsshAvailable = detection.IsAvailable;
         DtsshStatusText = detection.StatusText;
         ConfigFilePath = sshConfigEditor.DefaultConfigPath;
-        ShowCliCacheHint = !s.ShareCliTokenCache;
+        ShowCliCacheHint = !s.ShareCliTokenCache && detection.Source != DtsshSourceKind.Bundled;
     }
 
     private void NotifyCacheHintIfNeeded(AppSettings s)
