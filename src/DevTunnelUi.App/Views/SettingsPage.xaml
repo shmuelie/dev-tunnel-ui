@@ -230,6 +230,16 @@
                     <FontIcon Glyph="&#xE718;" />
                 </ctk:SettingsExpander.HeaderIcon>
                 <ctk:SettingsExpander.Items>
+                    <ctk:SettingsCard
+                        ContentAlignment="Vertical"
+                        Visibility="{x:Bind conv:XamlBind.Visible(ViewModel.ShowAutoHostStartupTaskHint), Mode=OneWay}">
+                        <InfoBar
+                            Title="Windows sign-in startup is disabled"
+                            IsClosable="False"
+                            IsOpen="True"
+                            Message="Enable 'Start DevTunnel UI when I sign in to Windows' above so auto-host tunnels start automatically after reboot."
+                            Severity="Informational" />
+                    </ctk:SettingsCard>
                     <ctk:SettingsCard ContentAlignment="Vertical">
                         <StackPanel Spacing="8">
                             <TextBlock
@@ -243,14 +253,24 @@
                                 </ItemsRepeater.Layout>
                                 <ItemsRepeater.ItemTemplate>
                                     <DataTemplate x:DataType="vm:PinnedTunnelItemViewModel">
-                                        <Grid>
+                                        <Grid ColumnSpacing="12">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*" />
                                                 <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
                                             <TextBlock VerticalAlignment="Center" Text="{x:Bind Label, Mode=OneWay}" />
-                                            <Button
+                                            <ToggleSwitch
                                                 Grid.Column="1"
+                                                MinWidth="0"
+                                                VerticalAlignment="Center"
+                                                AutomationProperties.Name="{x:Bind Label, Mode=OneWay}"
+                                                IsOn="{x:Bind AutoHostOnStartup, Mode=TwoWay}"
+                                                OffContent="Manual"
+                                                OnContent="Auto-host" />
+                                            <Button
+                                                Grid.Column="2"
+                                                VerticalAlignment="Center"
                                                 AutomationProperties.Name="{x:Bind Label, Mode=OneWay}"
                                                 Command="{x:Bind UnpinCommand}"
                                                 Content="Unpin" />

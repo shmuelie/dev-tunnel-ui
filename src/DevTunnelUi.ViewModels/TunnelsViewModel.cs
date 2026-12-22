@@ -278,6 +278,7 @@ public sealed partial class TunnelsViewModel : AsyncPageViewModelBase
         DetailDescription = string.Empty;
         HostButtonText = "Start Hosting";
         PinButtonText = "Pin to Tray";
+        AutoHostButtonText = "Auto-host on Startup";
     }
 
     protected override bool RequiresAuthentication => true;
@@ -313,6 +314,7 @@ public sealed partial class TunnelsViewModel : AsyncPageViewModelBase
     [NotifyCanExecuteChangedFor(nameof(ToggleHostCommand))]
     [NotifyCanExecuteChangedFor(nameof(ConnectSelectedCommand))]
     [NotifyCanExecuteChangedFor(nameof(TogglePinCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ToggleAutoHostCommand))]
     [NotifyCanExecuteChangedFor(nameof(CopyCliCommand))]
     [NotifyCanExecuteChangedFor(nameof(MintTokenCommand))]
     [NotifyCanExecuteChangedFor(nameof(DeleteTunnelCommand))]
@@ -348,6 +350,9 @@ public sealed partial class TunnelsViewModel : AsyncPageViewModelBase
 
     [ObservableProperty]
     public partial string PinButtonText { get; set; }
+
+    [ObservableProperty]
+    public partial string AutoHostButtonText { get; set; }
 
     [ObservableProperty]
     public partial bool HasPorts { get; set; }
@@ -665,6 +670,53 @@ public sealed partial class TunnelsViewModel : AsyncPageViewModelBase
         AppSettings updated = current with { PinnedTunnels = pinned };
         await settingsStore.SaveAsync(updated);
         Messenger.Send(new SettingsChangedMessage(updated));
+        await RenderDetailAsync(tunnel);
+    }
+
+    [RelayCommand(CanExecute = nameof(HasSelection))]
+    private async Task ToggleAutoHostAsync()
+    {
+        if (SelectedTunnel?.Tunnel is not { } tunnel
+            || string.IsNullOrWhiteSpace(tunnel.TunnelId)
+            || string.IsNullOrWhiteSpace(tunnel.ClusterId))
+        {
+            return;
+        }
+
+        AppSettings current = settingsStore.Current;
+        List<PinnedTunnelEntry> pinned = [.. current.PinnedTunnels];
+        int existingIndex = pinned.FindIndex(p =>
+            string.Equals(p.TunnelId, tunnel.TunnelId, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(p.ClusterId, tunnel.ClusterId, StringComparison.OrdinalIgnoreCase));
+
+        bool enabledNow;
+        if (existingIndex >= 0)
+        {
+            enabledNow = !pinned[existingIndex].AutoHostOnStartup;
+            pinned[existingIndex] = pinned[existingIndex] with { AutoHostOnStartup = enabledNow };
+        }
+        else
+        {
+            enabledNow = true;
+            pinned.Add(new PinnedTunnelEntry
+            {
+                TunnelId = tunnel.TunnelId,
+                ClusterId = tunnel.ClusterId,
+                DisplayName = tunnel.Name ?? $"{tunnel.TunnelId}.{tunnel.ClusterId}",
+                DefaultPorts = (tunnel.Ports ?? []).Select(p => p.PortNumber).ToArray(),
+                AutoHostOnStartup = true,
+            });
+        }
+
+        AppSettings updated = current with { PinnedTunnels = pinned };
+        await settingsStore.SaveAsync(updated);
+        Messenger.Send(new SettingsChangedMessage(updated));
+        Messenger.Send(new BannerMessage(
+            enabledNow ? "Auto-host enabled" : "Auto-host disabled",
+            enabledNow
+                ? $"{tunnel.Name ?? tunnel.TunnelId} will start hosting automatically when DevTunnel UI launches."
+                : $"{tunnel.Name ?? tunnel.TunnelId} will no longer auto-host on startup.",
+            BannerSeverity.Informational));
         await RenderDetailAsync(tunnel);
     }
 
@@ -997,10 +1049,11 @@ public sealed partial class TunnelsViewModel : AsyncPageViewModelBase
             _ => "Start Hosting",
         };
 
-        bool isPinned = settingsStore.Current.PinnedTunnels.Any(p =>
+        PinnedTunnelEntry? pinnedEntry = settingsStore.Current.PinnedTunnels.FirstOrDefault(p =>
             string.Equals(p.TunnelId, tunnel.TunnelId, StringComparison.OrdinalIgnoreCase)
             && string.Equals(p.ClusterId, tunnel.ClusterId, StringComparison.OrdinalIgnoreCase));
-        PinButtonText = isPinned ? "Unpin from Tray" : "Pin to Tray";
+        PinButtonText = pinnedEntry is not null ? "Unpin from Tray" : "Pin to Tray";
+        AutoHostButtonText = pinnedEntry?.AutoHostOnStartup == true ? "Auto-host: On" : "Auto-host on Startup";
 
         TunnelEndpoint? endpoint = tunnel.Endpoints?.FirstOrDefault();
         DtsshDetectionResult dtsshDetection = dtsshService.Detect(settingsStore.Current.DtsshExecutablePath);

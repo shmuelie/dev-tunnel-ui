@@ -33,6 +33,8 @@ public sealed record AppSettings
     public MachineSshHostMode MachineSshHostMode { get; set; } = MachineSshHostMode.UserMode;
     public ushort UserModeSshPort { get; set; } = 2222;
     public string? UserModeSshdExecutablePath { get; set; }
+    public string? MachineSshTunnelId { get; set; }
+    public string? MachineSshClusterId { get; set; }
     public WindowBoundsState? WindowBounds { get; set; }
     public List<PinnedTunnelEntry> PinnedTunnels { get; set; } = [];
 }

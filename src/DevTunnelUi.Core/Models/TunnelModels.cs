@@ -68,8 +68,9 @@ public sealed record QuotaSummary(
 
 public sealed record PinnedTunnelEntry
 {
-    public required string TunnelId { get; init; }
-    public required string ClusterId { get; init; }
-    public string? DisplayName { get; init; }
-    public ushort[] DefaultPorts { get; init; } = [];
+    public required string TunnelId { get; set; }
+    public required string ClusterId { get; set; }
+    public string? DisplayName { get; set; }
+    public ushort[] DefaultPorts { get; set; } = [];
+    public bool AutoHostOnStartup { get; set; }
 }

@@ -116,6 +116,7 @@ public partial class App : Application
             await mainWindow.SaveWindowBoundsAsync();
         }
 
+        Services.GetRequiredService<StartupAutoHostCoordinator>().Dispose();
         Services.GetRequiredService<MainWindowViewModel>().Dispose();
         trayController?.Dispose();
         Services.GetRequiredService<ToastNotificationService>().Dispose();
@@ -170,7 +171,7 @@ public partial class App : Application
             mainWindow.HideToTray();
         }
 
-        // Warm-up account status silently in the background.
+        // Warm-up account status silently in the background, then auto-host designated tunnels.
         _ = Task.Run(async () =>
         {
             try
@@ -181,6 +182,27 @@ public partial class App : Application
             {
                 Services.GetRequiredService<TraceSourceRingBuffer>()
                     .Log(TraceEventType.Warning, "Auth", $"Initial silent auth check failed: {ex.Message}");
+            }
+
+            try
+            {
+                StartupAutoHostCoordinator coordinator = Services.GetRequiredService<StartupAutoHostCoordinator>();
+                StartupAutoHostResult result = await coordinator.RunStartupAutoHostAsync();
+                if (result.SkippedNotSignedIn && settingsStore.Current.EnableToastNotifications)
+                {
+                    toastService.Show(
+                        "Auto-host requires sign-in",
+                        "Open DevTunnel UI and sign in on the Account page to auto-host your tunnels.");
+                }
+                else if (result.Failures.Count > 0 && settingsStore.Current.EnableToastNotifications)
+                {
+                    toastService.Show("Auto-host warning", result.Failures[0]);
+                }
+            }
+            catch (Exception ex)
+            {
+                Services.GetRequiredService<TraceSourceRingBuffer>()
+                    .Log(TraceEventType.Warning, "AutoHost", $"Startup auto-host failed: {ex.Message}");
             }
         });
     }

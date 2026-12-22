@@ -188,6 +188,7 @@
                                         Style="{StaticResource AccentButtonStyle}" />
                                     <Button Command="{x:Bind ViewModel.ConnectSelectedCommand}" Content="Connect as Client" />
                                     <Button Command="{x:Bind ViewModel.TogglePinCommand}" Content="{x:Bind ViewModel.PinButtonText, Mode=OneWay}" />
+                                    <Button Command="{x:Bind ViewModel.ToggleAutoHostCommand}" Content="{x:Bind ViewModel.AutoHostButtonText, Mode=OneWay}" />
                                     <Button Command="{x:Bind ViewModel.CopyCliCommand}" Content="Copy CLI Command" />
                                     <Button Command="{x:Bind ViewModel.MintTokenCommand}" Content="Mint Token" />
                                     <Button Command="{x:Bind ViewModel.DeleteTunnelCommand}" Content="Delete" />
