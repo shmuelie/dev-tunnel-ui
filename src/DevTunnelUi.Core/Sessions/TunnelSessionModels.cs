@@ -45,7 +45,12 @@ public sealed record TunnelSessionSnapshot(
     IReadOnlyList<string> RecentEvents,
     Tunnel Tunnel)
 {
-    public bool IsActive => Status is ConnectionStatus.Connected or ConnectionStatus.Connecting;
+    public bool IsConnected => Status == ConnectionStatus.Connected;
+
+    public bool IsConnecting => Status is ConnectionStatus.Connecting
+        or ConnectionStatus.RefreshingTunnelAccessToken;
+
+    public bool IsActive => IsConnected || IsConnecting;
 }
 
 public sealed record TunnelSessionNotification(

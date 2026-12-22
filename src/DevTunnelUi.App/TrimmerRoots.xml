@@ -1,0 +1,5 @@
+<linker>
+  <assembly fullname="System.Security.Cryptography">
+    <type fullname="System.Security.Cryptography.ECDiffieHellmanCng" preserve="all" />
+  </assembly>
+</linker>

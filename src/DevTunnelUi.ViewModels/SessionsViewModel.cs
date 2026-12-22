@@ -7,6 +7,7 @@ using DevTunnelUi.Core.Sessions;
 using DevTunnelUi.Core.Settings;
 using DevTunnelUi.ViewModels.Abstractions;
 using DevTunnelUi.ViewModels.Messages;
+using Microsoft.DevTunnels.Connections;
 
 namespace DevTunnelUi.ViewModels;
 
@@ -76,7 +77,12 @@ public sealed partial class SessionItemViewModel : ObservableObject
         IsHost = snapshot.Kind == TunnelSessionKind.Host;
         Header = $"[{snapshot.Kind.ToString().ToUpperInvariant()}] {snapshot.DisplayName}";
         MetaLine = $"Status: {snapshot.Status}  ·  Cluster: {snapshot.ClusterId}  ·  Started: {snapshot.StartedAt.ToLocalTime():T}";
-        StopButtonText = IsHost ? "Stop Hosting" : "Disconnect";
+        StopButtonText = snapshot.Status switch
+        {
+            ConnectionStatus.Disconnected => "Dismiss",
+            _ when snapshot.IsConnecting => IsHost ? "Cancel Hosting" : "Cancel",
+            _ => IsHost ? "Stop Hosting" : "Disconnect",
+        };
         ErrorMessage = snapshot.ErrorMessage ?? string.Empty;
         HasError = !string.IsNullOrWhiteSpace(snapshot.ErrorMessage);
         HasPorts = snapshot.ForwardedPorts.Count > 0;
@@ -282,16 +288,19 @@ public sealed partial class SessionsViewModel : ObservableObject
         foreach (TunnelSessionSnapshot snapshot in sessionManager.Sessions)
         {
             Sessions.Add(new SessionItemViewModel(snapshot, sessionManager, clipboard, messenger));
-            if (snapshot.Kind == TunnelSessionKind.Host)
+            if (snapshot.IsConnected)
             {
-                hosts++;
-            }
-            else
-            {
-                clients++;
-            }
+                if (snapshot.Kind == TunnelSessionKind.Host)
+                {
+                    hosts++;
+                }
+                else
+                {
+                    clients++;
+                }
 
-            ports += snapshot.ForwardedPorts.Count;
+                ports += snapshot.ForwardedPorts.Count;
+            }
         }
 
         ActiveHostCount = hosts;
