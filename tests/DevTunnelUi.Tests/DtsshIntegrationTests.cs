@@ -9,6 +9,7 @@ using DevTunnelUi.ViewModels;
 using DevTunnelUi.ViewModels.Abstractions;
 using DevTunnelUi.ViewModels.Dialogs;
 using DevTunnelUi.ViewModels.Messages;
+using Microsoft.DevTunnels.Connections;
 using Microsoft.DevTunnels.Contracts;
 using Xunit;
 
@@ -502,6 +503,234 @@ public sealed class DtsshIntegrationTests
         {
             Directory.Delete(tempDir, recursive: true);
         }
+    }
+
+    [Fact]
+    public void DtsshService_PrecedencePrefersCustomThenBundledAliasThenLocalBinaryThenPath()
+    {
+        string winAppsAlias = Path.Combine(@"C:\Users\dev\AppData\Local\Microsoft\WindowsApps", DtsshService.BundledAliasName);
+        string appLocalProxy = Path.Combine(@"C:\App", DtsshService.BundledExecutableFileName);
+        string pathDtssh = Path.Combine(@"C:\Tools", "dtssh.exe");
+        string customDtssh = @"D:\custom\dtssh.exe";
+
+        // 1. All present: custom wins when provided; bundled alias wins by default.
+        DtsshService withAlias = new(
+            p => string.Equals(p, winAppsAlias, StringComparison.OrdinalIgnoreCase)
+                 || string.Equals(p, appLocalProxy, StringComparison.OrdinalIgnoreCase)
+                 || string.Equals(p, pathDtssh, StringComparison.OrdinalIgnoreCase)
+                 || string.Equals(p, customDtssh, StringComparison.OrdinalIgnoreCase),
+            () => @"C:\Tools",
+            () => @"C:\App",
+            () => @"C:\Users\dev\AppData\Local\Microsoft\WindowsApps");
+
+        DtsshDetectionResult bundledAliasResult = withAlias.Detect();
+        Assert.True(bundledAliasResult.IsAvailable);
+        Assert.Equal(DtsshSourceKind.Bundled, bundledAliasResult.Source);
+        Assert.Equal(DtsshService.BundledAliasName, bundledAliasResult.CommandToken);
+        Assert.Equal(
+            "devtunnelui-ssh.exe devtunnel connect t1.usw2 -p 22",
+            withAlias.BuildProxyCommand("t1.usw2", 22));
+        Assert.Contains(
+            "ProxyCommand devtunnelui-ssh.exe devtunnel connect %h --port %p",
+            withAlias.BuildSshConfigSnippet("dt-box", "t1.usw2", 2222, useOpenSshTokens: true));
+
+        DtsshDetectionResult customResult = withAlias.Detect(customDtssh);
+        Assert.True(customResult.IsAvailable);
+        Assert.Equal(DtsshSourceKind.Custom, customResult.Source);
+        Assert.Equal(customDtssh, customResult.ResolvedPath);
+
+        DtsshDetectionResult missingCustom = withAlias.Detect(@"D:\missing\dtssh.exe");
+        Assert.False(missingCustom.IsAvailable);
+        Assert.Equal(DtsshSourceKind.None, missingCustom.Source);
+
+        // 2. Side-by-side unpackaged proxy when alias is not registered.
+        DtsshService withLocalOnly = new(
+            p => string.Equals(p, appLocalProxy, StringComparison.OrdinalIgnoreCase)
+                 || string.Equals(p, pathDtssh, StringComparison.OrdinalIgnoreCase),
+            () => @"C:\Tools",
+            () => @"C:\App",
+            () => @"C:\Users\dev\AppData\Local\Microsoft\WindowsApps");
+
+        DtsshDetectionResult localResult = withLocalOnly.Detect();
+        Assert.True(localResult.IsAvailable);
+        Assert.Equal(DtsshSourceKind.Bundled, localResult.Source);
+        Assert.Equal(appLocalProxy, localResult.ResolvedPath);
+        Assert.Equal(appLocalProxy, localResult.CommandToken);
+
+        // 3. SettingsViewModel hides CLI cache mismatch hint when bundled helper is active.
+        WeakReferenceMessenger messenger = new();
+        InMemorySettingsStore settings = new();
+        SettingsViewModel settingsVm = new(
+            settings,
+            new FakeAuthService(),
+            new FakeStartupTaskService(),
+            messenger,
+            new FakeClipboardLauncher(),
+            dtsshService: withAlias);
+        settingsVm.RefreshDtsshDetection();
+        settingsVm.ShareCliTokenCache = false;
+        Assert.Equal(DtsshSourceKind.Bundled, settingsVm.ActiveDtsshSource);
+        Assert.False(settingsVm.ShowDtsshCacheHint);
+    }
+
+    [Fact]
+    public void DtsshProxyOptions_ParsesSupportedFormsAndRejectsInvalidArguments()
+    {
+        Assert.True(DtsshProxyOptions.TryParse(
+            ["devtunnel", "connect", "abc123.usw2", "-p", "2222", "--connect-timeout", "45"],
+            out DtsshProxyOptions? opts,
+            out string? err));
+        Assert.Null(err);
+        Assert.NotNull(opts);
+        Assert.Equal("abc123.usw2", opts!.TunnelTarget);
+        Assert.Equal((ushort)2222, opts.Port);
+        Assert.Equal(TimeSpan.FromSeconds(45), opts.ConnectTimeout);
+        Assert.Equal(("abc123", "usw2"), opts.SplitTarget());
+
+        Assert.True(DtsshProxyOptions.TryParse(
+            ["devtunnel", "connect", "my-global-tunnel", "--port=22", "--connect-timeout=15", "--access-token", "tok"],
+            out DtsshProxyOptions? globalOpts,
+            out _));
+        Assert.Equal(("my-global-tunnel", (string?)null), globalOpts!.SplitTarget());
+        Assert.Equal("tok", globalOpts.AccessToken);
+
+        Assert.True(DtsshProxyOptions.TryParse(["--help"], out DtsshProxyOptions? helpOpts, out _));
+        Assert.True(helpOpts!.ShowHelp);
+
+        Assert.False(DtsshProxyOptions.TryParse(["devtunnel", "connect"], out _, out string? missingTargetErr));
+        Assert.Contains("target", missingTargetErr, StringComparison.OrdinalIgnoreCase);
+
+        Assert.False(DtsshProxyOptions.TryParse(["devtunnel", "connect", "t1.usw2", "-p", "0"], out _, out _));
+        Assert.False(DtsshProxyOptions.TryParse(["devtunnel", "connect", "t1.usw2", "--connect-timeout", "99999"], out _, out _));
+        Assert.False(DtsshProxyOptions.TryParse(["devtunnel", "connect", "t1.usw2", "--bogus"], out _, out _));
+    }
+
+    [Fact]
+    public async Task DtsshProxyBridge_ConnectsWithoutLocalListenerAndPumpsStdio()
+    {
+        FakeTunnelManagementClient fakeMgmt = new();
+        fakeMgmt.Tunnels.Add(new Tunnel
+        {
+            TunnelId = "t-ssh",
+            ClusterId = "usw2",
+            Ports = [new TunnelPort { PortNumber = 2222, Protocol = "ssh" }],
+        });
+
+        FakeManagementClientFactory mgmtFactory = new(fakeMgmt);
+        TraceSourceRingBuffer trace = new();
+        DevTunnelManagementService mgmtService = new(mgmtFactory, trace);
+
+        byte[] remoteBytes = "SSH-2.0-OpenSSH_9.9\r\n"u8.ToArray();
+        byte[] clientBytes = "SSH-2.0-Client\r\n"u8.ToArray();
+        DuplexMemoryStream fakeTunnelStream = new(remoteBytes);
+
+        FakeTunnelConnectionFactory connFactory = new();
+        DtsshProxyBridge bridge = new(mgmtService, mgmtFactory, connFactory, trace);
+
+        // Configure client stream once created via factory subclass / callback:
+        StreamCallbackConnectionFactory wrappedFactory = new(connFactory, fakeTunnelStream);
+        DtsshProxyBridge wrappedBridge = new(mgmtService, mgmtFactory, wrappedFactory, trace);
+
+        using BlockingAfterPayloadStream stdin = new(clientBytes);
+        using MemoryStream stdout = new();
+
+        DtsshProxyOptions options = new("t-ssh.usw2", 2222, TimeSpan.FromSeconds(10), "jwt-token");
+        await wrappedBridge.RunAsync(options, stdin, stdout);
+
+        FakeTunnelClient createdClient = Assert.Single(connFactory.CreatedClients);
+        Assert.False(createdClient.AcceptLocalConnectionsForForwardedPorts);
+        Assert.Equal(2222, createdClient.WaitedPort);
+        Assert.Equal(2222, createdClient.ConnectedForwardedPort);
+        Assert.Equal("jwt-token", createdClient.ConnectedTunnel?.AccessTokens?["connect"]);
+        Assert.Equal(remoteBytes, stdout.ToArray());
+        Assert.Equal(clientBytes, fakeTunnelStream.WrittenBytes);
+
+        // SshConfigFileEditor recognizes devtunnelui-ssh.exe ProxyCommand blocks too.
+        SshConfigFileEditor editor = new();
+        IReadOnlyList<SshConfigEntry> parsed = editor.ParseDtsshEntries("""
+            Host devbox
+                HostName t-ssh.usw2
+                Port 2222
+                ProxyCommand devtunnelui-ssh.exe devtunnel connect %h --port %p
+            """);
+        SshConfigEntry entry = Assert.Single(parsed);
+        Assert.Equal("devbox", entry.HostAlias);
+        Assert.Equal((ushort)2222, entry.Port);
+        Assert.True(entry.UsesOpenSshTokens);
+    }
+
+    private sealed class StreamCallbackConnectionFactory(
+        FakeTunnelConnectionFactory inner,
+        Stream tunnelStream) : ITunnelConnectionFactory
+    {
+        public ITunnelHost CreateHost(Microsoft.DevTunnels.Management.ITunnelManagementClient managementClient, System.Diagnostics.TraceSource trace) =>
+            inner.CreateHost(managementClient, trace);
+
+        public ITunnelClient CreateClient(Microsoft.DevTunnels.Management.ITunnelManagementClient managementClient, System.Diagnostics.TraceSource trace)
+        {
+            FakeTunnelClient client = (FakeTunnelClient)inner.CreateClient(managementClient, trace);
+            client.OnConnectToForwardedPort = _ => tunnelStream;
+            return client;
+        }
+    }
+
+    private sealed class DuplexMemoryStream(byte[] readPayload) : Stream
+    {
+        private readonly MemoryStream reader = new(readPayload);
+        private readonly MemoryStream writer = new();
+        private readonly TaskCompletionSource firstWriteReceived = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public byte[] WrittenBytes => writer.ToArray();
+
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => true;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override void Flush() => writer.Flush();
+        public override int Read(byte[] buffer, int offset, int count) => reader.Read(buffer, offset, count);
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            await firstWriteReceived.Task.WaitAsync(cancellationToken);
+            return await reader.ReadAsync(buffer, cancellationToken);
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => writer.Write(buffer, offset, count);
+        public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            await writer.WriteAsync(buffer, cancellationToken);
+            firstWriteReceived.TrySetResult();
+        }
+    }
+
+    private sealed class BlockingAfterPayloadStream(byte[] payload) : Stream
+    {
+        private readonly MemoryStream inner = new(payload);
+
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override int Read(byte[] buffer, int offset, int count) => inner.Read(buffer, offset, count);
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            int n = await inner.ReadAsync(buffer, cancellationToken);
+            if (n > 0)
+            {
+                return n;
+            }
+
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            return 0;
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 
     private sealed class RecordingTerminalLauncher : ISshTerminalLauncher

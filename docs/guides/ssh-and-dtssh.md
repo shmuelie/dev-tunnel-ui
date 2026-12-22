@@ -9,9 +9,11 @@ DevTunnel UI integrates with `dtssh` to streamline OpenSSH connections over Micr
 
 ## Configuring `dtssh`
 
-1. Install `dtssh` on your `PATH`, or open **Settings** in DevTunnel UI and configure a custom **dtssh executable path**.
+DevTunnel UI ships with a built-in Native AOT OpenSSH `ProxyCommand` helper (`devtunnelui-ssh.exe`, registered as an upgrade-safe MSIX App Execution Alias) that reuses your DevTunnel UI sign-in automatically — no separate `dtssh` installation is required.
+
+1. Leave **Custom dtssh executable path** blank in **Settings** to use the built-in `devtunnelui-ssh.exe` helper (or point it to an external `dtssh` binary to override).
 2. Optionally set a default **Connect timeout (seconds)** in **Settings** (`--connect-timeout`).
-3. Keep **Share DPAPI token cache with `devtunnel.exe` CLI** enabled in **Settings** so `dtssh` can reuse your existing sign-in state.
+3. If you override with an external `dtssh` binary, keep **Share DPAPI token cache with `devtunnel.exe` CLI** enabled in **Settings** so sign-in stays aligned. The built-in `devtunnelui-ssh.exe` works in both shared and app-isolated token cache modes.
 
 ## SSH (`dtssh`) Configuration View
 
