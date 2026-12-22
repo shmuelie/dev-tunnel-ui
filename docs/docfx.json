@@ -1,0 +1,43 @@
+{
+  "$schema": "https://raw.githubusercontent.com/dotnet/docfx/main/schemas/docfx.schema.json",
+  "build": {
+    "content": [
+      {
+        "files": ["**/*.md", "**/toc.yml"],
+        "exclude": ["_site/**"]
+      },
+      {
+        "src": "..",
+        "files": ["PRIVACY.md", "CHANGELOG.md"]
+      }
+    ],
+    "resource": [
+      {
+        "src": "../assets",
+        "files": ["icon.svg", "favicon.ico", "social-preview.png"],
+        "dest": "images"
+      }
+    ],
+    "output": "_site",
+    "template": ["default", "modern", "template"],
+    "globalMetadata": {
+      "_appName": "DevTunnel UI",
+      "_appTitle": "DevTunnel UI",
+      "_appLogoPath": "images/icon.svg",
+      "_appFaviconPath": "images/icon.svg",
+      "_appFooter": "DevTunnel UI — MIT License · <a href=\"https://github.com/shmuelie/dev-tunnel-ui\">GitHub</a>",
+      "_siteBaseUrl": "https://shmuelie.github.io/dev-tunnel-ui/",
+      "_defaultDescription": "Native WinUI 3 dashboard and system tray companion for Microsoft Dev Tunnels, built directly on the official .NET SDK.",
+      "_socialImagePath": "images/social-preview.png",
+      "_socialImageAlt": "DevTunnel UI — Native WinUI 3 dashboard and system tray companion for Microsoft Dev Tunnels",
+      "_enableSearch": true,
+      "_enableNewTab": true,
+      "_disableContribution": false,
+      "_gitContribute": {
+        "repo": "https://github.com/shmuelie/dev-tunnel-ui",
+        "branch": "main"
+      },
+      "_gitUrlPattern": "github"
+    }
+  }
+}

@@ -5,6 +5,8 @@ out/
 AppPackages/
 BundleArtifacts/
 TestResults/
+_site/
+docs/_site/
 *.user
 *.suo
 *.userosscache

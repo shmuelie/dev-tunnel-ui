@@ -2,6 +2,8 @@
 
 A native **WinUI 3 + System Tray** desktop companion for **Microsoft Dev Tunnels**, built directly on the official [`DevTunnelsTeam`](https://www.nuget.org/profiles/DevTunnelsTeam) .NET NuGet SDK (`Microsoft.DevTunnels.Contracts`, `Microsoft.DevTunnels.Management`, `Microsoft.DevTunnels.Connections`) with no subprocess wrapper around `devtunnel.exe`.
 
+**[Documentation](https://shmuelie.github.io/dev-tunnel-ui/)** · **[Privacy Policy](https://shmuelie.github.io/dev-tunnel-ui/PRIVACY.html)** · **[Security Policy](SECURITY.md)** · **[Changelog](CHANGELOG.md)**
+
 ## How It Works
 
 - **Authentication (`DevTunnelUi.Core`)**: Uses MSAL + Windows Account Manager (`Microsoft.Identity.Client.Broker`) anchored to the WinUI 3 `MainWindow` HWND, with the same Entra public client ID as `devtunnel.exe` (`c0df98ca-23b4-4bce-bb9f-72039b28d3a5`). Shares the unvirtualized `%USERPROFILE%\AppData\Local\DevTunnels` DPAPI token cache with the `devtunnel` CLI by default (toggleable to app-isolated in Settings), plus GitHub OAuth device-code sign-in and direct `tunnel` JWT token support.
