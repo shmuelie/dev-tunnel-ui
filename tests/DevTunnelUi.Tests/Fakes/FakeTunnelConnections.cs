@@ -117,6 +117,9 @@ internal sealed class FakeTunnelClient : ITunnelClient, IRetryingTunnelConnectio
     public Exception? DisconnectException { get; private set; }
     public bool Disposed { get; private set; }
     public Tunnel? ConnectedTunnel { get; private set; }
+    public int? WaitedPort { get; private set; }
+    public int? ConnectedForwardedPort { get; private set; }
+    public Func<int, Stream?>? OnConnectToForwardedPort { get; set; }
 
     public event EventHandler<ConnectionStatusChangedEventArgs>? ConnectionStatusChanged;
     public event EventHandler<RetryingTunnelConnectionEventArgs>? RetryingTunnelConnection;
@@ -165,10 +168,20 @@ internal sealed class FakeTunnelClient : ITunnelClient, IRetryingTunnelConnectio
 
     public Task RefreshPortsAsync(CancellationToken cancellation) => Task.CompletedTask;
 
-    public Task WaitForForwardedPortAsync(int forwardedPort, CancellationToken cancellation) => Task.CompletedTask;
+    public Task WaitForForwardedPortAsync(int forwardedPort, CancellationToken cancellation)
+    {
+        WaitedPort = forwardedPort;
+        return Task.CompletedTask;
+    }
 
-    public Task<Stream?> ConnectToForwardedPortAsync(int forwardedPort, CancellationToken cancellation) =>
-        Task.FromResult<Stream?>(new MemoryStream());
+    public Task<Stream?> ConnectToForwardedPortAsync(int forwardedPort, CancellationToken cancellation)
+    {
+        ConnectedForwardedPort = forwardedPort;
+        Stream? stream = OnConnectToForwardedPort is not null
+            ? OnConnectToForwardedPort(forwardedPort)
+            : new MemoryStream();
+        return Task.FromResult(stream);
+    }
 
     public void SimulateDisconnect(Exception error) => SetStatus(ConnectionStatus.Disconnected, error);
 

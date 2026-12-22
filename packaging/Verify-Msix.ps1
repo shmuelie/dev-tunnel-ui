@@ -159,11 +159,17 @@ try {
     Write-Host "  [OK] THIRD-PARTY-NOTICES.txt present ($($noticesEntry.Length) bytes)" -ForegroundColor Green
 
     $appBinaries = @($zip.Entries | Where-Object {
-        $_.FullName -imatch '^DevTunnelUi\.(App|Core|ViewModels)\.(exe|dll)$'
+        $_.FullName -imatch '^DevTunnelUi\.(App|Core|ViewModels|Proxy)\.(exe|dll)$'
     })
     if ($appBinaries.Count -eq 0) {
         throw "No DevTunnelUi app binaries found inside '$resolvedMsix'."
     }
+
+    $proxyEntry = $zip.Entries | Where-Object { $_.FullName -ieq 'DevTunnelUi.Proxy.exe' } | Select-Object -First 1
+    if (-not $proxyEntry) {
+        throw "Bundled ProxyCommand helper 'DevTunnelUi.Proxy.exe' is missing from MSIX package '$resolvedMsix'."
+    }
+    Write-Host "  [OK] DevTunnelUi.Proxy.exe present ($($proxyEntry.Length) bytes)" -ForegroundColor Green
 
     foreach ($entry in $appBinaries) {
         $bytes = Read-ZipEntryBytes -Entry $entry

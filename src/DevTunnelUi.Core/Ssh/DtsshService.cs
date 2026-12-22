@@ -3,10 +3,20 @@ using Microsoft.DevTunnels.Contracts;
 
 namespace DevTunnelUi.Core.Ssh;
 
+public enum DtsshSourceKind
+{
+    None,
+    Custom,
+    Bundled,
+    Path,
+}
+
 public sealed record DtsshDetectionResult(
     bool IsAvailable,
     string? ResolvedPath,
-    string StatusText);
+    string StatusText,
+    DtsshSourceKind Source = DtsshSourceKind.None,
+    string? CommandToken = null);
 
 public interface IDtsshService
 {
@@ -33,34 +43,79 @@ public sealed class DtsshService : IDtsshService
 {
     public const int MinConnectTimeoutSeconds = 1;
     public const int MaxConnectTimeoutSeconds = 86400;
+    public const string BundledAliasName = "devtunnelui-ssh.exe";
+    public const string BundledExecutableFileName = "DevTunnelUi.Proxy.exe";
 
     private readonly Func<string, bool> fileExists;
     private readonly Func<string?> getPathEnvironment;
+    private readonly Func<string?> getAppBaseDirectory;
+    private readonly Func<string?> getWindowsAppsDirectory;
 
     public DtsshService()
-        : this(File.Exists, () => Environment.GetEnvironmentVariable("PATH"))
+        : this(
+            File.Exists,
+            () => Environment.GetEnvironmentVariable("PATH"),
+            () => AppContext.BaseDirectory,
+            GetDefaultWindowsAppsDirectory)
     {
     }
 
     public DtsshService(Func<string, bool> fileExists, Func<string?> getPathEnvironment)
+        : this(fileExists, getPathEnvironment, () => null, () => null)
+    {
+    }
+
+    public DtsshService(
+        Func<string, bool> fileExists,
+        Func<string?> getPathEnvironment,
+        Func<string?> getAppBaseDirectory,
+        Func<string?> getWindowsAppsDirectory)
     {
         this.fileExists = fileExists;
         this.getPathEnvironment = getPathEnvironment;
+        this.getAppBaseDirectory = getAppBaseDirectory;
+        this.getWindowsAppsDirectory = getWindowsAppsDirectory;
+    }
+
+    private static string? GetDefaultWindowsAppsDirectory()
+    {
+        string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        return string.IsNullOrWhiteSpace(localAppData)
+            ? null
+            : Path.Combine(localAppData, "Microsoft", "WindowsApps");
     }
 
     public DtsshDetectionResult Detect(string? configuredPath = null)
     {
+        // 1. Explicit custom override always takes highest precedence.
         if (!string.IsNullOrWhiteSpace(configuredPath))
         {
             string trimmed = configuredPath.Trim().Trim('"');
             if (fileExists(trimmed))
             {
-                return new DtsshDetectionResult(true, trimmed, $"Detected (custom path): {trimmed}");
+                return new DtsshDetectionResult(
+                    true,
+                    trimmed,
+                    $"Using custom executable: {trimmed}",
+                    DtsshSourceKind.Custom,
+                    FormatPathToken(trimmed, nameof(configuredPath)));
             }
 
-            return new DtsshDetectionResult(false, null, $"Configured dtssh executable not found: {trimmed}");
+            return new DtsshDetectionResult(
+                false,
+                null,
+                $"Configured dtssh executable not found: {trimmed}",
+                DtsshSourceKind.None,
+                null);
         }
 
+        // 2. Built-in DevTunnel UI ProxyCommand helper (upgrade-safe MSIX AppExecutionAlias or side-by-side binary).
+        if (TryDetectBundled(out DtsshDetectionResult? bundled))
+        {
+            return bundled!;
+        }
+
+        // 3. Fallback to an externally installed dtssh binary on PATH.
         string? pathEnv = getPathEnvironment();
         if (!string.IsNullOrWhiteSpace(pathEnv))
         {
@@ -87,7 +142,12 @@ public sealed class DtsshService : IDtsshService
 
                     if (fileExists(candidate))
                     {
-                        return new DtsshDetectionResult(true, candidate, $"Detected on PATH: {candidate}");
+                        return new DtsshDetectionResult(
+                            true,
+                            candidate,
+                            $"Using external dtssh on PATH: {candidate}",
+                            DtsshSourceKind.Path,
+                            "dtssh");
                     }
                 }
             }
@@ -96,7 +156,97 @@ public sealed class DtsshService : IDtsshService
         return new DtsshDetectionResult(
             false,
             null,
-            "Not found on PATH — install dtssh or set a custom path below (snippet copy still works).");
+            "Built-in ProxyCommand helper not found and external dtssh not on PATH — set a custom path below (snippet copy still works).",
+            DtsshSourceKind.None,
+            null);
+    }
+
+    private bool TryDetectBundled(out DtsshDetectionResult? result)
+    {
+        // Prefer the MSIX AppExecutionAlias (devtunnelui-ssh.exe) because its name survives package version updates.
+        string? aliasPath = FindFileInDirOrPath(BundledAliasName, getWindowsAppsDirectory(), getPathEnvironment());
+        if (!string.IsNullOrWhiteSpace(aliasPath))
+        {
+            result = new DtsshDetectionResult(
+                true,
+                aliasPath,
+                $"Built-in ProxyCommand active ({BundledAliasName})",
+                DtsshSourceKind.Bundled,
+                BundledAliasName);
+            return true;
+        }
+
+        string? appBase = getAppBaseDirectory();
+        if (!string.IsNullOrWhiteSpace(appBase))
+        {
+            try
+            {
+                string localProxy = Path.Combine(appBase, BundledExecutableFileName);
+                if (fileExists(localProxy))
+                {
+                    result = new DtsshDetectionResult(
+                        true,
+                        localProxy,
+                        $"Built-in ProxyCommand active ({BundledExecutableFileName})",
+                        DtsshSourceKind.Bundled,
+                        FormatPathToken(localProxy, nameof(localProxy)));
+                    return true;
+                }
+            }
+            catch (ArgumentException)
+            {
+                // Ignore malformed base directory.
+            }
+        }
+
+        result = null;
+        return false;
+    }
+
+    private string? FindFileInDirOrPath(string fileName, string? preferredDir, string? pathEnv)
+    {
+        if (!string.IsNullOrWhiteSpace(preferredDir))
+        {
+            try
+            {
+                string candidate = Path.Combine(preferredDir, fileName);
+                if (fileExists(candidate))
+                {
+                    return candidate;
+                }
+            }
+            catch (ArgumentException)
+            {
+                // Ignore invalid path.
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(pathEnv))
+        {
+            foreach (string rawEntry in pathEnv.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                string dir = rawEntry.Trim('"');
+                if (string.IsNullOrWhiteSpace(dir))
+                {
+                    continue;
+                }
+
+                try
+                {
+                    string candidate = Path.Combine(dir, fileName);
+                    if (fileExists(candidate))
+                    {
+                        return candidate;
+                    }
+                }
+                catch (ArgumentException)
+                {
+                    continue;
+                }
+            }
+        }
+
+        return null;
     }
 
     public string ResolveTunnelTarget(Tunnel tunnel, bool preferGlobalName = false)
@@ -326,14 +476,19 @@ public sealed class DtsshService : IDtsshService
         return trimmed;
     }
 
-    private static string FormatExecutableToken(string? executablePath)
+    private string FormatExecutableToken(string? executablePath)
     {
-        if (string.IsNullOrWhiteSpace(executablePath))
+        if (!string.IsNullOrWhiteSpace(executablePath))
         {
-            return "dtssh";
+            return FormatPathToken(executablePath, nameof(executablePath));
         }
 
-        return FormatPathToken(executablePath, nameof(executablePath));
+        if (TryDetectBundled(out DtsshDetectionResult? bundled) && !string.IsNullOrWhiteSpace(bundled?.CommandToken))
+        {
+            return bundled.CommandToken;
+        }
+
+        return "dtssh";
     }
 
     private static string FormatPathToken(string pathValue, string paramName)

@@ -19,6 +19,10 @@
       <Platform Project="x64" />
       <Platform Solution="*|arm64" Project="arm64" />
     </Project>
+    <Project Path="src/DevTunnelUi.Proxy/DevTunnelUi.Proxy.csproj">
+      <Platform Project="x64" />
+      <Platform Solution="*|arm64" Project="arm64" />
+    </Project>
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/DevTunnelUi.Tests/DevTunnelUi.Tests.csproj">

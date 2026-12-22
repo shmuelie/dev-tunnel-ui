@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>DevTunnelUi.Proxy</RootNamespace>
+    <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == '' and ('$(Platform)' == 'arm64' or '$(Platform)' == 'ARM64')">win-arm64</RuntimeIdentifier>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == '' and ('$(Platform)' == 'x64' or '$(Platform)' == 'X64')">win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <IsAotCompatible>true</IsAotCompatible>
+    <EnableAotAnalyzer>true</EnableAotAnalyzer>
+    <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
+    <PublishAot Condition="'$(Configuration)' == 'Release'">true</PublishAot>
+    <PublishTrimmed Condition="'$(Configuration)' == 'Release'">true</PublishTrimmed>
+    <!-- Microsoft.DevTunnels.Management deserializes internal error DTOs via reflection. -->
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(PublishAot)' == 'true'">
+    <TrimmerRootAssembly Include="Microsoft.DevTunnels.Contracts" />
+    <TrimmerRootAssembly Include="Microsoft.DevTunnels.Management" />
+    <TrimmerRootAssembly Include="Microsoft.DevTunnels.Connections" />
+    <TrimmerRootAssembly Include="Microsoft.DevTunnels.Ssh" />
+    <TrimmerRootAssembly Include="Microsoft.DevTunnels.Ssh.Tcp" />
+    <TrimmerRootAssembly Include="System.Security.Cryptography.Cng" />
+    <TrimmerRootDescriptor Include="..\DevTunnelUi.App\TrimmerRoots.xml" />
+    <LinkerArg Include="/PDBALTPATH:%_PDB%" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\DevTunnelUi.Core\DevTunnelUi.Core.csproj" />
+  </ItemGroup>
+
+</Project>

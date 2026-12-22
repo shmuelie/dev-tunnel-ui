@@ -184,12 +184,12 @@
                 </StackPanel>
                 <ctk:SettingsExpander.Items>
                     <ctk:SettingsCard
-                        Description="Leave blank to use dtssh from PATH."
+                        Description="Leave blank to use the built-in DevTunnel UI ProxyCommand helper (devtunnelui-ssh.exe)."
                         Header="Custom dtssh executable path">
                         <TextBox
                             Width="320"
                             AutomationProperties.Name="Custom dtssh executable path"
-                            PlaceholderText="Auto-detect dtssh on PATH"
+                            PlaceholderText="Auto-detect (built-in devtunnelui-ssh.exe)"
                             Text="{x:Bind ViewModel.DtsshExecutablePath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                     </ctk:SettingsCard>
                     <ctk:SettingsCard

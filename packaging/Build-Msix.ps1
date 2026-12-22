@@ -49,6 +49,7 @@ $ErrorActionPreference = 'Stop'
 
 $repoRoot = Split-Path $PSScriptRoot -Parent
 $appProject = Join-Path $repoRoot 'src\DevTunnelUi.App\DevTunnelUi.App.csproj'
+$proxyProject = Join-Path $repoRoot 'src\DevTunnelUi.Proxy\DevTunnelUi.Proxy.csproj'
 $sourceManifest = Join-Path $repoRoot 'src\DevTunnelUi.App\Package.appxmanifest'
 if (-not $OutputDirectory) {
     $OutputDirectory = Join-Path $repoRoot 'out'
@@ -164,13 +165,13 @@ if errorlevel 1 exit /b %errorlevel%
 
 function New-AppxSym {
     param(
-        [Parameter(Mandatory)][string]$PdbPath,
+        [Parameter(Mandatory)][string[]]$PdbPaths,
         [Parameter(Mandatory)][string]$DestinationPath
     )
 
     $zipPath = [System.IO.Path]::ChangeExtension($DestinationPath, '.zip')
     Remove-Item -LiteralPath $zipPath, $DestinationPath -Force -ErrorAction SilentlyContinue
-    Compress-Archive -LiteralPath $PdbPath -DestinationPath $zipPath -Force
+    Compress-Archive -LiteralPath $PdbPaths -DestinationPath $zipPath -Force
     Move-Item -LiteralPath $zipPath -Destination $DestinationPath -Force
 }
 
@@ -198,8 +199,69 @@ foreach ($arch in $arches) {
     Write-Host "== Building DevTunnelUi ($Configuration|$arch, $modeLabel) ==" -ForegroundColor Cyan
     $archPkgDir = Join-Path $msixOutRoot $arch
     $archPublishDir = Join-Path $msixOutRoot "$arch-publish"
-    Remove-Item -LiteralPath $archPkgDir, $archPublishDir -Recurse -Force -ErrorAction SilentlyContinue
-    New-Item -ItemType Directory -Path $archPkgDir -Force | Out-Null
+    $archProxyPublishDir = Join-Path $msixOutRoot "$arch-proxy-publish"
+    Remove-Item -LiteralPath $archPkgDir, $archPublishDir, $archProxyPublishDir -Recurse -Force -ErrorAction SilentlyContinue
+    New-Item -ItemType Directory -Path $archPkgDir, $archProxyPublishDir -Force | Out-Null
+
+    Write-Host "== Building DevTunnelUi.Proxy ($Configuration|$arch, $modeLabel) ==" -ForegroundColor Cyan
+    if ($useAot) {
+        $vcArch = if ($arch -eq 'arm64') { 'amd64_arm64' } else { 'amd64' }
+        $proxyMsbuildArgs = @(
+            $proxyProject,
+            '/restore',
+            '/t:Publish',
+            '/nologo',
+            '/v:minimal',
+            "/p:Configuration=$Configuration",
+            "/p:Platform=$arch",
+            "/p:RuntimeIdentifier=win-$arch",
+            "/p:RuntimeIdentifiers=win-$arch",
+            '/p:PublishAot=true',
+            '/p:PublishTrimmed=true',
+            '/p:IlcUseEnvironmentalTools=true',
+            "/p:PublishDir=$archProxyPublishDir\",
+            '/p:RestoreIgnoreFailedSources=true'
+        )
+        if ($RestoreSources) {
+            $proxyMsbuildArgs += "/p:RestoreSources=$RestoreSources"
+        }
+
+        $proxyExit = Invoke-VcVarsMsBuild -Toolchain $toolchain -VcArchitecture $vcArch -MsBuildArguments $proxyMsbuildArgs
+    }
+    else {
+        $proxyMsbuildArgs = @(
+            $proxyProject,
+            '/restore',
+            '/t:Publish',
+            '/nologo',
+            '/v:minimal',
+            "/p:Configuration=$Configuration",
+            "/p:Platform=$arch",
+            "/p:RuntimeIdentifier=win-$arch",
+            "/p:RuntimeIdentifiers=win-$arch",
+            '/p:PublishAot=false',
+            '/p:PublishTrimmed=false',
+            '/p:PublishSingleFile=true',
+            '/p:SelfContained=true',
+            "/p:PublishDir=$archProxyPublishDir\",
+            '/p:RestoreIgnoreFailedSources=true'
+        )
+        if ($RestoreSources) {
+            $proxyMsbuildArgs += "/p:RestoreSources=$RestoreSources"
+        }
+
+        & $toolchain.MsBuild @proxyMsbuildArgs
+        $proxyExit = $LASTEXITCODE
+    }
+
+    if ($proxyExit -ne 0) {
+        throw "DevTunnelUi.Proxy build failed for $Configuration|$arch with exit code $proxyExit."
+    }
+
+    $bundledProxyExe = Join-Path $archProxyPublishDir 'DevTunnelUi.Proxy.exe'
+    if (-not (Test-Path -LiteralPath $bundledProxyExe -PathType Leaf)) {
+        throw "Expected bundled proxy binary not found at '$bundledProxyExe'."
+    }
 
     if ($useAot) {
         New-Item -ItemType Directory -Path $archPublishDir -Force | Out-Null
@@ -226,6 +288,7 @@ foreach ($arch in $arches) {
             '/p:GenerateAppInstallerFile=false',
             '/p:GenerateTestArtifacts=false',
             '/p:IlcUseEnvironmentalTools=true',
+            "/p:BundledProxyExe=$bundledProxyExe",
             "/p:PublishDir=$archPublishDir",
             "/p:AppxPackageDir=$archPkgDir",
             '/p:RestoreIgnoreFailedSources=true'
@@ -253,6 +316,7 @@ foreach ($arch in $arches) {
             '/p:EnableMsixTooling=true',
             '/p:AppxBundle=Never',
             '/p:AppxPackageSigningEnabled=false',
+            "/p:BundledProxyExe=$bundledProxyExe",
             "/p:AppxPackageDir=$archPkgDir\",
             '/p:RestoreIgnoreFailedSources=true'
         )
@@ -286,8 +350,14 @@ foreach ($arch in $arches) {
             throw "Expected Native AOT symbol file not found at '$pdb'."
         }
 
+        $pdbFiles = @($pdb)
+        $proxyPdb = Join-Path $archProxyPublishDir 'DevTunnelUi.Proxy.pdb'
+        if (Test-Path -LiteralPath $proxyPdb -PathType Leaf) {
+            $pdbFiles += $proxyPdb
+        }
+
         $destSym = Join-Path $msixOutRoot "DevTunnelUi_$arch.appxsym"
-        New-AppxSym -PdbPath $pdb -DestinationPath $destSym
+        New-AppxSym -PdbPaths $pdbFiles -DestinationPath $destSym
         Write-Host "  -> $destSym"
 
         $verifyScript = Join-Path $PSScriptRoot 'Verify-Msix.ps1'

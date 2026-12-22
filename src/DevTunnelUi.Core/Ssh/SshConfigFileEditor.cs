@@ -434,7 +434,9 @@ public sealed class SshConfigFileEditor : ISshConfigFileEditor
             return false;
         }
 
-        return proxyCommand.Contains("dtssh", StringComparison.OrdinalIgnoreCase);
+        return proxyCommand.Contains("dtssh", StringComparison.OrdinalIgnoreCase)
+            || proxyCommand.Contains("devtunnelui-ssh", StringComparison.OrdinalIgnoreCase)
+            || proxyCommand.Contains("DevTunnelUi.Proxy", StringComparison.OrdinalIgnoreCase);
     }
 
     private static ushort? TryExtractPortFromProxyCommand(string proxyCommand)

@@ -117,7 +117,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(ShowDtsshCacheHint))]
     public partial bool ShareCliTokenCache { get; set; }
 
-    public bool ShowDtsshCacheHint => !ShareCliTokenCache;
+    public bool ShowDtsshCacheHint => !ShareCliTokenCache && ActiveDtsshSource != DtsshSourceKind.Bundled;
 
     [ObservableProperty]
     public partial int SelectedProtocolIndex { get; set; }
@@ -130,6 +130,10 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     [ObservableProperty]
     public partial bool IsDtsshAvailable { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowDtsshCacheHint))]
+    public partial DtsshSourceKind ActiveDtsshSource { get; set; }
 
     [ObservableProperty]
     public partial string DtsshStatusText { get; set; }
@@ -354,6 +358,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         DtsshDetectionResult result = dtsshService.Detect(DtsshExecutablePath);
         IsDtsshAvailable = result.IsAvailable;
+        ActiveDtsshSource = result.Source;
         DtsshStatusText = result.StatusText;
         messenger.Send(new SettingsChangedMessage(settingsStore.Current with
         {
