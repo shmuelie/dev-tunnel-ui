@@ -12,3 +12,5 @@
   href: dsc.md
 - name: Troubleshooting & Diagnostics
   href: troubleshooting.md
+- name: Releasing & Store Submission
+  href: ../releasing.md

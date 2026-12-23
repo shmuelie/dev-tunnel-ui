@@ -1,0 +1,14 @@
+What's new in DevTunnel UI 0.2.0
+
+Added:
+- Unified SSH workspace with elevation-free user-mode sshd hosting (loopback 127.0.0.1, owner-only Ed25519 host key, and automatic Job Object cleanup), Windows OpenSSH Server diagnostics and opt-in UAC setup helpers, and ~/.ssh/config Remote Hosts management.
+- Built-in Native AOT OpenSSH ProxyCommand helper (devtunnelui-ssh.exe) so Dev Tunnel SSH connections work out of the box without installing dtssh separately.
+- Startup auto-hosting for designated pinned tunnels, with automatic user-mode sshd pre-start and offline-to-online reconnect retry.
+- Microsoft DSC v3 declarative configuration support (devtunnelui-dsc.exe) for Settings, PinnedTunnels, and SshHostEntries.
+- Custom extended Mica title bar, global tunnel search, Online/Offline connectivity indicator, resizable split panes, segmented filters, and responsive 2-minute TTL page caching.
+
+Fixed:
+- Native AOT Release reliability improvements for Dev Tunnels SSH/CNG connections and empty port lists.
+- Bounded reconnect backoff, immediate cancellation on non-transient errors, and accurate connection-status badges across Tunnels, Active Sessions, and the system tray.
+
+Full release notes: https://github.com/shmuelie/dev-tunnel-ui/releases/tag/v0.2.0
