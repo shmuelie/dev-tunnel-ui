@@ -133,17 +133,14 @@
           {{!body}}
         </article>
 
-        <div class="page-actions d-print-none">
-          {{^_disableContribution}}
-          <div class="contribution">
-            {{#sourceurl}}
-            <a href="{{sourceurl}}" class="edit-link">{{__global.improveThisDoc}}</a>
-            {{/sourceurl}}
-            {{^sourceurl}}{{#docurl}}
-            <a href="{{docurl}}" class="edit-link">{{__global.improveThisDoc}}</a>
-            {{/docurl}}{{/sourceurl}}
-          </div>
-          {{/_disableContribution}}
+        {{^_disableContribution}}
+        <div class="contribution d-print-none">
+          {{#sourceurl}}
+          <a href="{{sourceurl}}" class="edit-link">{{__global.improveThisDoc}}</a>
+          {{/sourceurl}}
+          {{^sourceurl}}{{#docurl}}
+          <a href="{{docurl}}" class="edit-link">{{__global.improveThisDoc}}</a>
+          {{/docurl}}{{/sourceurl}}
           <button id="share-page-btn"
                   type="button"
                   class="btn btn-sm btn-outline-secondary share-page-btn"
@@ -154,6 +151,7 @@
             <i class="bi bi-share" aria-hidden="true"></i> Share
           </button>
         </div>
+        {{/_disableContribution}}
 
         {{^_disableNextArticle}}
         <div class="next-article d-print-none border-top" id="nextArticle"></div>
