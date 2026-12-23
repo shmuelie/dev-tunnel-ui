@@ -1,6 +1,6 @@
 # Privacy Policy for DevTunnel UI
 
-_Last updated: December 16, 2026_
+_Last updated: December 22, 2026_
 
 DevTunnel UI is an open-source Windows desktop application developed and distributed by Shmuelie (`https://github.com/shmuelie/dev-tunnel-ui`).
 
@@ -12,11 +12,13 @@ DevTunnel UI is an open-source Windows desktop application developed and distrib
 
 DevTunnel UI stores only the data necessary to operate locally on your Windows device:
 
-- **Application settings**: Stored in `%LOCALAPPDATA%\DevTunnelUi\settings.json` (theme preference, system tray behavior, startup preference, pinned tunnel IDs, window bounds, and optional tool paths).
+- **Application settings**: Stored in `%LOCALAPPDATA%\DevTunnelUi\settings.json` (theme preference, system tray behavior, startup preference, pinned/auto-host tunnel IDs, SSH host mode/port preferences, window bounds, and optional tool paths).
 - **Authentication tokens**: Encrypted locally at rest using Windows Data Protection API (DPAPI, `CurrentUser` scope):
   - When **Share DPAPI token cache with `devtunnel.exe` CLI** is enabled (default), Microsoft Entra ID tokens are stored in `%USERPROFILE%\AppData\Local\DevTunnels` so sign-in state interoperates with the `devtunnel` CLI.
   - When cache sharing is disabled, tokens are stored in `%LOCALAPPDATA%\DevTunnelUi\tokens`.
   - GitHub OAuth device-flow tokens (if you choose GitHub sign-in) are stored DPAPI-encrypted in `%LOCALAPPDATA%\DevTunnelUi\tokens`.
+- **User-mode local SSH files** (only if you use user-mode `sshd` hosting on the **SSH** page): Stored in `%LOCALAPPDATA%\DevTunnelUi\ssh\` (`sshd_config`, an auto-generated Ed25519 host key `ssh_host_ed25519_key` with owner-only ACLs, and `sshd.pid`).
+- **User-initiated OpenSSH files** (only when you explicitly save entries or authorize keys on the **SSH** page): Managed `Host` blocks in `%USERPROFILE%\.ssh\config`, and appended public keys in `%USERPROFILE%\.ssh\authorized_keys` (or `%ProgramData%\ssh\administrators_authorized_keys` via opt-in UAC elevation for Windows Service mode).
 - **In-memory diagnostics**: SDK trace logs shown on the **Quotas & Logs** page are held only in an in-memory ring buffer and are never written to disk or transmitted unless you explicitly click **Copy Logs**.
 
 ## 3. Direct Third-Party Service Connections
@@ -35,8 +37,9 @@ Your interactions with Microsoft and GitHub services are governed by their respe
 
 You can remove all local data at any time by:
 1. Clicking **Sign Out** on the **Account** page to clear cached authentication tokens.
-2. Deleting `%LOCALAPPDATA%\DevTunnelUi` (and `%USERPROFILE%\AppData\Local\DevTunnels` if you no longer use `devtunnel.exe`).
-3. Uninstalling DevTunnel UI from Windows Settings.
+2. Deleting `%LOCALAPPDATA%\DevTunnelUi` (which removes `settings.json`, app-isolated tokens, and any user-mode SSH config/host keys under `ssh\`) and `%USERPROFILE%\AppData\Local\DevTunnels` if you no longer use `devtunnel.exe`.
+3. Removing any DevTunnel UI-managed `Host` entries from `%USERPROFILE%\.ssh\config` (or authorized keys from `%USERPROFILE%\.ssh\authorized_keys`) if you used those SSH helpers.
+4. Uninstalling DevTunnel UI from Windows Settings.
 
 ## 5. Contact
 

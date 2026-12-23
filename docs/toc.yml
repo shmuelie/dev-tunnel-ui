@@ -4,6 +4,8 @@
   href: guides/
 - name: Privacy
   href: ../PRIVACY.md
+- name: Security
+  href: ../SECURITY.md
 - name: Changelog
   href: ../CHANGELOG.md
 - name: GitHub

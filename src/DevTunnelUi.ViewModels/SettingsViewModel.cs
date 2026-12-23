@@ -54,8 +54,9 @@ public sealed partial class PinnedTunnelItemViewModel : ObservableObject
 public sealed partial class SettingsViewModel : ObservableObject
 {
     public const string RepositoryUrl = "https://github.com/shmuelie/dev-tunnel-ui";
-    public const string PrivacyPolicyUrl = "https://github.com/shmuelie/dev-tunnel-ui/blob/main/PRIVACY.md";
-    public const string SecurityPolicyUrl = "https://github.com/shmuelie/dev-tunnel-ui/blob/main/SECURITY.md";
+    public const string DocumentationUrl = "https://shmuelie.github.io/dev-tunnel-ui/";
+    public const string PrivacyPolicyUrl = "https://shmuelie.github.io/dev-tunnel-ui/PRIVACY.html";
+    public const string SecurityPolicyUrl = "https://shmuelie.github.io/dev-tunnel-ui/SECURITY.html";
     public const string LicenseUrl = "https://github.com/shmuelie/dev-tunnel-ui/blob/main/LICENSE";
     public const string ThirdPartyNoticesUrl = "https://github.com/shmuelie/dev-tunnel-ui/blob/main/THIRD-PARTY-NOTICES.txt";
 
@@ -438,6 +439,9 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     [RelayCommand]
     private void OpenRepository() => clipboard.OpenUrl(RepositoryUrl);
+
+    [RelayCommand]
+    private void OpenDocumentation() => clipboard.OpenUrl(DocumentationUrl);
 
     [RelayCommand]
     private void OpenPrivacyPolicy() => clipboard.OpenUrl(PrivacyPolicyUrl);

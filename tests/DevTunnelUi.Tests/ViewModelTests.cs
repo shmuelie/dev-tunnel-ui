@@ -535,6 +535,7 @@ public sealed class ViewModelTests
         Assert.Equal("Version 2.4.6.0", vm.AppVersionText);
         Assert.DoesNotContain("1.3.85", vm.AboutDescription);
 
+        vm.OpenDocumentationCommand.Execute(null);
         vm.OpenRepositoryCommand.Execute(null);
         vm.OpenPrivacyPolicyCommand.Execute(null);
         vm.OpenSecurityPolicyCommand.Execute(null);
@@ -543,6 +544,7 @@ public sealed class ViewModelTests
 
         Assert.Equal(
             [
+                SettingsViewModel.DocumentationUrl,
                 SettingsViewModel.RepositoryUrl,
                 SettingsViewModel.PrivacyPolicyUrl,
                 SettingsViewModel.SecurityPolicyUrl,
