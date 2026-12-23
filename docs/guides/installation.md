@@ -48,7 +48,7 @@ For fast inner-loop development without Native AOT compilation:
 ```
 
 > [!NOTE]
-> `DevTunnelUi.App` uses single-project MSIX packaging and requires Visual Studio MSBuild (invoked automatically by `packaging\Build-Msix.ps1`), not `dotnet msbuild`.
+> `DevTunnelUi.App` uses single-project MSIX packaging and requires Visual Studio MSBuild (invoked automatically by `packaging\Build-Msix.ps1`), not `dotnet msbuild`. Installing or registering the MSIX package also registers the built-in `devtunnelui-ssh.exe` OpenSSH `ProxyCommand` App Execution Alias automatically.
 
 ## Launch at Windows Sign-In
 
@@ -56,4 +56,6 @@ Once installed, open **Settings** inside DevTunnel UI to enable:
 
 - **Start DevTunnel UI when I sign in to Windows** (managed via Windows StartupTask)
 - **Start minimized to system tray**
-- **Minimize to system tray when closing the window**
+- **Hide to system tray when closing main window**
+
+You can also enable **Auto-host on Startup** on individual pinned tunnels (from **Tunnels**, **Settings**, or **SSH → This Machine (Host)**) so designated tunnels resume hosting automatically after sign-in — see [Tunnels, Ports & Access Control](tunnels-and-sessions.md).

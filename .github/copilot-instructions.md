@@ -6,11 +6,13 @@ DevTunnel UI is a native **WinUI 3 + System Tray** companion for Microsoft Dev T
 
 ## Solution Layout
 
-- `src/DevTunnelUi.Core/` — Auth (MSAL WAM + GitHub device code + direct token), `TunnelManagementClient` wrapper, in-process Host/Client session supervisor, settings persistence, and `TraceSource` diagnostics. Must remain WinUI-free with `<IsAotCompatible>true</IsAotCompatible>`, `<EnableAotAnalyzer>true</EnableAotAnalyzer>`, and `<EnableTrimAnalyzer>true</EnableTrimAnalyzer>`.
-- `src/DevTunnelUi.ViewModels/` — WinUI-free `CommunityToolkit.Mvvm` ViewModels (C# 14 `partial` `[ObservableProperty]`, `[RelayCommand]`, `AsyncPageViewModelBase` 2-minute TTL caching + `SemaphoreSlim` deduplication, explicit `IMessenger` registration, zero-reflection `ValidatableDialogViewModel`). Must remain AOT- and trim-analyzer clean.
-- `src/DevTunnelUi.App/` — WinUI 3 single-project MSIX app (`PublishAot=true` / `PublishTrimmed=true` in `Release`, JIT in `Debug`, AOT/trim analyzers enabled), extended Mica title bar with compiled `{x:Bind}`, AOT-safe `CommunityToolkit.WinUI.*` controls (`SettingsControls`, `Sizers`, `Primitives`, `Segmented`, `MetadataControl`, `Extensions`, `Animations`, `Helpers`), `H.NotifyIcon.WinUI` system tray, single-instance activation, StartupTask, and Windows App SDK toast notifications.
+- `src/DevTunnelUi.Core/` — Auth (MSAL WAM + GitHub device code + direct token), `TunnelManagementClient` wrapper, in-process Host/Client session supervisor, SSH services (`DtsshService`, `DtsshProxyBridge`, `SshConfigFileEditor`, `LocalSshServerService`, `UserModeSshServerManager`, `SshHostSetupSnippetBuilder`), settings persistence, and `TraceSource` diagnostics. Must remain WinUI-free with `<IsAotCompatible>true</IsAotCompatible>`, `<EnableAotAnalyzer>true</EnableAotAnalyzer>`, and `<EnableTrimAnalyzer>true</EnableTrimAnalyzer>`.
+- `src/DevTunnelUi.ViewModels/` — WinUI-free `CommunityToolkit.Mvvm` ViewModels (C# 14 `partial` `[ObservableProperty]`, `[RelayCommand]`, `AsyncPageViewModelBase` 2-minute TTL caching + `SemaphoreSlim` deduplication, `StartupAutoHostCoordinator`, `SshHostViewModel`, `SshConfigViewModel`, explicit `IMessenger` registration, zero-reflection `ValidatableDialogViewModel`). Must remain AOT- and trim-analyzer clean.
+- `src/DevTunnelUi.App/` — WinUI 3 single-project MSIX app (`PublishAot=true` / `PublishTrimmed=true` in `Release`, JIT in `Debug`, AOT/trim analyzers enabled, shared `TrimmerRoots.xml`), extended Mica title bar with compiled `{x:Bind}`, AOT-safe `CommunityToolkit.WinUI.*` controls (`SettingsControls`, `Sizers`, `Primitives`, `Segmented`, `MetadataControl`, `Extensions`, `Animations`, `Helpers`), `H.NotifyIcon.WinUI` system tray, single-instance activation, StartupTask, and Windows App SDK toast notifications.
+- `src/DevTunnelUi.Proxy/` — Native AOT console OpenSSH `ProxyCommand` helper (`DevTunnelUi.Proxy.exe`, exposed via MSIX `uap5:AppExecutionAlias` `devtunnelui-ssh.exe`), sharing `DevTunnelUi.App/TrimmerRoots.xml`.
 - `tests/DevTunnelUi.Tests/` — xUnit v3 unit tests covering `Core` and `ViewModels` (do not add a project reference to `DevTunnelUi.App`).
-- `packaging/Build-Msix.ps1` — Builds `x64` / `arm64` MSIX packages, publish-PDB `.appxsym` archives, and `.msixbundle`.
+- `docs/` — DocFX `modern` documentation site (pinned in `.config/dotnet-tools.json`, deployed via `.github/workflows/pages.yml`).
+- `packaging/Build-Msix.ps1` — Builds `DevTunnelUi.Proxy.exe`, `x64` / `arm64` MSIX packages, publish-PDB `.appxsym` archives, and `.msixbundle`, and runs `packaging/Verify-Msix.ps1`.
 
 ## Key Commands
 
@@ -24,6 +26,10 @@ dotnet test tests\DevTunnelUi.Tests\DevTunnelUi.Tests.csproj -p:Platform=x64 -c 
 
 # Local loose-file registration
 .\packaging\Build-Msix.ps1 -Configuration Release -Platform x64 -Register
+
+# Documentation site (strict)
+dotnet tool restore
+dotnet docfx docs/docfx.json --warningsAsErrors
 ```
 
 ## Engineering Rules

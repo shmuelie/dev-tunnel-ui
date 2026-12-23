@@ -7,8 +7,8 @@ description: User guides for installing, authenticating, hosting, connecting, an
 
 Browse the guides below to get started with DevTunnel UI:
 
-- **[Installation](installation.md)** — Prerequisites, building Native AOT MSIX packages for `x64` / `arm64`, and local registration.
+- **[Installation](installation.md)** — Prerequisites, building Native AOT MSIX packages for `x64` / `arm64`, local registration, and the bundled `devtunnelui-ssh.exe` alias.
 - **[Authentication & Token Cache](authentication.md)** — Sign-in providers, Windows Account Manager (WAM), and sharing tokens with `devtunnel.exe`.
-- **[Tunnels, Ports & Access Control](tunnels-and-sessions.md)** — Managing tunnels, forwarded ports, ACL rules, scoped tokens, and active host/client sessions.
-- **[SSH & `dtssh` Integration](ssh-and-dtssh.md)** — Configuring OpenSSH `ProxyCommand` entries in `~/.ssh/config` and launching SSH terminals.
-- **[Troubleshooting & Diagnostics](troubleshooting.md)** — Viewing cluster recommendations, service quotas, and live SDK trace logs.
+- **[Tunnels, Ports & Access Control](tunnels-and-sessions.md)** — Managing tunnels, forwarded ports, ACL rules, scoped tokens, startup auto-hosting, and active host/client sessions.
+- **[SSH & `dtssh` Integration](ssh-and-dtssh.md)** — Hosting SSH on this machine (elevation-free user-mode `sshd` or Windows OpenSSH Server), using the built-in `devtunnelui-ssh.exe` ProxyCommand, and managing `~/.ssh/config`.
+- **[Troubleshooting & Diagnostics](troubleshooting.md)** — Viewing cluster recommendations, service quotas, live SDK trace logs, and resolving SSH/relay issues.
