@@ -1,0 +1,139 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Microsoft Store Listing Metadata",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "appName",
+    "publisherDisplayName",
+    "language",
+    "category",
+    "subcategory",
+    "shortDescription",
+    "description",
+    "features",
+    "searchTerms",
+    "copyrightAndTrademark",
+    "privacyPolicyUrl",
+    "supportUrl",
+    "websiteUrl",
+    "ageRatingNotes",
+    "capabilityJustifications",
+    "screenshots"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "appName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "publisherDisplayName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "language": {
+      "type": "string",
+      "pattern": "^[a-z]{2}-[A-Z]{2}$"
+    },
+    "category": {
+      "type": "string",
+      "minLength": 1
+    },
+    "subcategory": {
+      "type": "string",
+      "minLength": 1
+    },
+    "shortDescription": {
+      "type": "string",
+      "minLength": 10,
+      "maxLength": 300
+    },
+    "description": {
+      "type": "string",
+      "minLength": 50,
+      "maxLength": 10000
+    },
+    "features": {
+      "type": "array",
+      "minLength": 1,
+      "minItems": 1,
+      "maxItems": 20,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+      }
+    },
+    "searchTerms": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 7,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 30
+      }
+    },
+    "copyrightAndTrademark": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "privacyPolicyUrl": {
+      "type": "string",
+      "pattern": "^https://"
+    },
+    "supportUrl": {
+      "type": "string",
+      "pattern": "^https://"
+    },
+    "websiteUrl": {
+      "type": "string",
+      "pattern": "^https://"
+    },
+    "ageRatingNotes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["iarcCategory", "hasUserGeneratedContent", "hasInAppPurchases", "hasAds", "summary"],
+      "properties": {
+        "iarcCategory": { "type": "string", "minLength": 1 },
+        "hasUserGeneratedContent": { "type": "boolean" },
+        "hasInAppPurchases": { "type": "boolean" },
+        "hasAds": { "type": "boolean" },
+        "summary": { "type": "string", "minLength": 10 }
+      }
+    },
+    "capabilityJustifications": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["runFullTrust", "privateNetworkClientServer", "internetClient"],
+      "properties": {
+        "runFullTrust": { "type": "string", "minLength": 20 },
+        "privateNetworkClientServer": { "type": "string", "minLength": 20 },
+        "internetClient": { "type": "string", "minLength": 20 }
+      }
+    },
+    "screenshots": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "caption", "width", "height"],
+        "properties": {
+          "path": { "type": "string", "minLength": 1 },
+          "caption": { "type": "string", "minLength": 5, "maxLength": 200 },
+          "width": { "type": "integer", "const": 1920 },
+          "height": { "type": "integer", "const": 1080 }
+        }
+      }
+    }
+  }
+}
