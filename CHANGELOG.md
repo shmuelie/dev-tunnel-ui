@@ -4,6 +4,8 @@ All notable changes to DevTunnel UI will be documented in this file.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-22
+
 ### Added
 - `AsyncPageViewModelBase` with 2-minute TTL caching, `SemaphoreSlim` in-flight deduplication, cancellable `RefreshCommand`, `LastUpdatedText`, `OnNavigatedTo`/`OnNavigatedFrom` parameterized navigation, and reactive `IMessenger` updates on sign-in/sign-out, settings changes, and network reconnects.
 - Real-time Online/Offline connectivity indicator (`CommunityToolkit.WinUI.Helpers.NetworkHelper`) and automatic active-view refresh on offline-to-online transitions.
