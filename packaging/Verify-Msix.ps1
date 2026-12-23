@@ -239,6 +239,22 @@ function Read-ZipEntryBytes {
     }
 }
 
+function Read-ZipEntryXml {
+    param(
+        [Parameter(Mandatory)][System.IO.Compression.ZipArchiveEntry]$Entry
+    )
+
+    $doc = New-Object System.Xml.XmlDocument
+    $stream = $Entry.Open()
+    try {
+        $doc.Load($stream)
+    }
+    finally {
+        $stream.Dispose()
+    }
+    return $doc
+}
+
 function Test-ZipContainsAssetPath {
     param(
         [Parameter(Mandatory)][string[]]$NormalizedEntries,
@@ -281,8 +297,7 @@ if ($MsixPath) {
             throw "AppxManifest.xml is missing from MSIX package '$resolvedMsix'."
         }
 
-        $manifestBytes = Read-ZipEntryBytes -Entry $manifestEntry
-        [xml]$pkgManifest = [System.Text.Encoding]::UTF8.GetString($manifestBytes)
+        $pkgManifest = Read-ZipEntryXml -Entry $manifestEntry
         $ns = New-Object System.Xml.XmlNamespaceManager($pkgManifest.NameTable)
         $ns.AddNamespace('m', 'http://schemas.microsoft.com/appx/manifest/foundation/windows10')
         $ns.AddNamespace('uap', 'http://schemas.microsoft.com/appx/manifest/uap/windows10')
@@ -458,8 +473,7 @@ if ($MsixBundlePath) {
             throw "AppxMetadata/AppxBundleManifest.xml missing from bundle '$resolvedBundle'."
         }
 
-        $bmBytes = Read-ZipEntryBytes -Entry $bmEntry
-        [xml]$bmXml = [System.Text.Encoding]::UTF8.GetString($bmBytes)
+        $bmXml = Read-ZipEntryXml -Entry $bmEntry
         $bns = New-Object System.Xml.XmlNamespaceManager($bmXml.NameTable)
         $bns.AddNamespace('b', 'http://schemas.microsoft.com/appx/2013/bundle')
 
