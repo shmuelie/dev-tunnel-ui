@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>DevTunnelUi.Dsc</RootNamespace>
+    <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
+    <IsAotCompatible>true</IsAotCompatible>
+    <EnableAotAnalyzer>true</EnableAotAnalyzer>
+    <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
+    <PublishAot Condition="'$(Configuration)' == 'Release' and '$(RuntimeIdentifier)' != ''">true</PublishAot>
+    <PublishTrimmed Condition="'$(PublishAot)' == 'true'">true</PublishTrimmed>
+    <SelfContained Condition="'$(PublishAot)' == 'true' or '$(PublishSingleFile)' == 'true'">true</SelfContained>
+    <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(PublishAot)' == 'true'">
+    <LinkerArg Include="/PDBALTPATH:%_PDB%" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="DevTunnelUi.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Shmuelie.Dsc.Hosting" />
+    <PackageReference Include="Shmuelie.Dsc.Json" />
+    <PackageReference Include="Shmuelie.Dsc.SchemaGen" PrivateAssets="all" />
+  </ItemGroup>
+
+</Project>

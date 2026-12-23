@@ -50,6 +50,7 @@ $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path $PSScriptRoot -Parent
 $appProject = Join-Path $repoRoot 'src\DevTunnelUi.App\DevTunnelUi.App.csproj'
 $proxyProject = Join-Path $repoRoot 'src\DevTunnelUi.Proxy\DevTunnelUi.Proxy.csproj'
+$dscProject = Join-Path $repoRoot 'src\DevTunnelUi.Dsc\DevTunnelUi.Dsc.csproj'
 $sourceManifest = Join-Path $repoRoot 'src\DevTunnelUi.App\Package.appxmanifest'
 if (-not $OutputDirectory) {
     $OutputDirectory = Join-Path $repoRoot 'out'
@@ -200,8 +201,9 @@ foreach ($arch in $arches) {
     $archPkgDir = Join-Path $msixOutRoot $arch
     $archPublishDir = Join-Path $msixOutRoot "$arch-publish"
     $archProxyPublishDir = Join-Path $msixOutRoot "$arch-proxy-publish"
-    Remove-Item -LiteralPath $archPkgDir, $archPublishDir, $archProxyPublishDir -Recurse -Force -ErrorAction SilentlyContinue
-    New-Item -ItemType Directory -Path $archPkgDir, $archProxyPublishDir -Force | Out-Null
+    $archDscPublishDir = Join-Path $msixOutRoot "$arch-dsc-publish"
+    Remove-Item -LiteralPath $archPkgDir, $archPublishDir, $archProxyPublishDir, $archDscPublishDir -Recurse -Force -ErrorAction SilentlyContinue
+    New-Item -ItemType Directory -Path $archPkgDir, $archProxyPublishDir, $archDscPublishDir -Force | Out-Null
 
     Write-Host "== Building DevTunnelUi.Proxy ($Configuration|$arch, $modeLabel) ==" -ForegroundColor Cyan
     if ($useAot) {
@@ -263,6 +265,66 @@ foreach ($arch in $arches) {
         throw "Expected bundled proxy binary not found at '$bundledProxyExe'."
     }
 
+    Write-Host "== Building DevTunnelUi.Dsc ($Configuration|$arch, $modeLabel) ==" -ForegroundColor Cyan
+    if ($useAot) {
+        $vcArch = if ($arch -eq 'arm64') { 'amd64_arm64' } else { 'amd64' }
+        $dscMsbuildArgs = @(
+            $dscProject,
+            '/restore',
+            '/t:Publish',
+            '/nologo',
+            '/v:minimal',
+            "/p:Configuration=$Configuration",
+            "/p:Platform=$arch",
+            "/p:RuntimeIdentifier=win-$arch",
+            "/p:RuntimeIdentifiers=win-$arch",
+            '/p:PublishAot=true',
+            '/p:PublishTrimmed=true',
+            '/p:IlcUseEnvironmentalTools=true',
+            "/p:PublishDir=$archDscPublishDir\",
+            '/p:RestoreIgnoreFailedSources=true'
+        )
+        if ($RestoreSources) {
+            $dscMsbuildArgs += "/p:RestoreSources=$RestoreSources"
+        }
+
+        $dscExit = Invoke-VcVarsMsBuild -Toolchain $toolchain -VcArchitecture $vcArch -MsBuildArguments $dscMsbuildArgs
+    }
+    else {
+        $dscMsbuildArgs = @(
+            $dscProject,
+            '/restore',
+            '/t:Publish',
+            '/nologo',
+            '/v:minimal',
+            "/p:Configuration=$Configuration",
+            "/p:Platform=$arch",
+            "/p:RuntimeIdentifier=win-$arch",
+            "/p:RuntimeIdentifiers=win-$arch",
+            '/p:PublishAot=false',
+            '/p:PublishTrimmed=false',
+            '/p:PublishSingleFile=true',
+            '/p:SelfContained=true',
+            "/p:PublishDir=$archDscPublishDir\",
+            '/p:RestoreIgnoreFailedSources=true'
+        )
+        if ($RestoreSources) {
+            $dscMsbuildArgs += "/p:RestoreSources=$RestoreSources"
+        }
+
+        & $toolchain.MsBuild @dscMsbuildArgs
+        $dscExit = $LASTEXITCODE
+    }
+
+    if ($dscExit -ne 0) {
+        throw "DevTunnelUi.Dsc build failed for $Configuration|$arch with exit code $dscExit."
+    }
+
+    $bundledDscExe = Join-Path $archDscPublishDir 'DevTunnelUi.Dsc.exe'
+    if (-not (Test-Path -LiteralPath $bundledDscExe -PathType Leaf)) {
+        throw "Expected bundled DSC binary not found at '$bundledDscExe'."
+    }
+
     if ($useAot) {
         New-Item -ItemType Directory -Path $archPublishDir -Force | Out-Null
         $vcArch = if ($arch -eq 'arm64') { 'amd64_arm64' } else { 'amd64' }
@@ -289,6 +351,7 @@ foreach ($arch in $arches) {
             '/p:GenerateTestArtifacts=false',
             '/p:IlcUseEnvironmentalTools=true',
             "/p:BundledProxyExe=$bundledProxyExe",
+            "/p:BundledDscExe=$bundledDscExe",
             "/p:PublishDir=$archPublishDir",
             "/p:AppxPackageDir=$archPkgDir",
             '/p:RestoreIgnoreFailedSources=true'
@@ -317,6 +380,7 @@ foreach ($arch in $arches) {
             '/p:AppxBundle=Never',
             '/p:AppxPackageSigningEnabled=false',
             "/p:BundledProxyExe=$bundledProxyExe",
+            "/p:BundledDscExe=$bundledDscExe",
             "/p:AppxPackageDir=$archPkgDir\",
             '/p:RestoreIgnoreFailedSources=true'
         )
@@ -354,6 +418,11 @@ foreach ($arch in $arches) {
         $proxyPdb = Join-Path $archProxyPublishDir 'DevTunnelUi.Proxy.pdb'
         if (Test-Path -LiteralPath $proxyPdb -PathType Leaf) {
             $pdbFiles += $proxyPdb
+        }
+
+        $dscPdb = Join-Path $archDscPublishDir 'DevTunnelUi.Dsc.pdb'
+        if (Test-Path -LiteralPath $dscPdb -PathType Leaf) {
+            $pdbFiles += $dscPdb
         }
 
         $destSym = Join-Path $msixOutRoot "DevTunnelUi_$arch.appxsym"
