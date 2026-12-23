@@ -14,7 +14,13 @@
     "resource": [
       {
         "src": "../assets",
-        "files": ["icon.svg", "favicon.ico", "social-preview.png"],
+        "files": [
+          "logo.svg",
+          "favicon.svg",
+          "favicon.ico",
+          "apple-touch-icon.png",
+          "social-preview.png"
+        ],
         "dest": "images"
       },
       {
@@ -31,9 +37,9 @@
     "globalMetadata": {
       "_appName": "DevTunnel UI",
       "_appTitle": "DevTunnel UI",
-      "_appLogoPath": "images/icon.svg",
-      "_appFaviconPath": "images/icon.svg",
-      "_appFooter": "DevTunnel UI — MIT License · <a href=\"https://github.com/shmuelie/dev-tunnel-ui\">GitHub</a>",
+      "_appLogoPath": "images/logo.svg",
+      "_appFaviconPath": "images/favicon.ico",
+      "_appFooter": "MIT License · Shmueli Englard · <a href=\"https://github.com/shmuelie/dev-tunnel-ui\" target=\"_blank\" rel=\"noopener noreferrer\">GitHub</a>",
       "_siteBaseUrl": "https://shmuelie.github.io/dev-tunnel-ui/",
       "_defaultDescription": "Native WinUI 3 dashboard and system tray companion for Microsoft Dev Tunnels, built directly on the official .NET SDK.",
       "_socialImagePath": "images/social-preview.png",
