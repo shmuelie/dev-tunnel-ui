@@ -431,13 +431,13 @@ foreach ($arch in $arches) {
 
         $verifyScript = Join-Path $PSScriptRoot 'Verify-Msix.ps1'
         if (Test-Path -LiteralPath $verifyScript -PathType Leaf) {
-            & $verifyScript -MsixPath $destMsix -AppxSymPath $destSym -WorkspaceRoot $repoRoot
+            & $verifyScript -MsixPath $destMsix -AppxSymPath $destSym -ExpectedArchitecture $arch -WorkspaceRoot $repoRoot
         }
     }
     else {
         $verifyScript = Join-Path $PSScriptRoot 'Verify-Msix.ps1'
         if (Test-Path -LiteralPath $verifyScript -PathType Leaf) {
-            & $verifyScript -MsixPath $destMsix -WorkspaceRoot $repoRoot
+            & $verifyScript -MsixPath $destMsix -ExpectedArchitecture $arch -WorkspaceRoot $repoRoot
         }
     }
 }
@@ -460,6 +460,11 @@ if ($Bundle) {
         }
 
         Write-Host "Bundle created: $bundlePath" -ForegroundColor Green
+
+        $verifyScript = Join-Path $PSScriptRoot 'Verify-Msix.ps1'
+        if (Test-Path -LiteralPath $verifyScript -PathType Leaf) {
+            & $verifyScript -MsixBundlePath $bundlePath -ExpectedArchitectures $arches -WorkspaceRoot $repoRoot
+        }
     }
     finally {
         Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction SilentlyContinue
