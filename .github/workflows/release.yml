@@ -1,0 +1,350 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to validate/build (e.g., v0.2.0). Defaults to v<Version> from Directory.Build.props.'
+        required: false
+        type: string
+      publish_release:
+        description: 'Publish or update the GitHub Release (keep false for dry-run validation)'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: windows-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      version: ${{ steps.version.outputs.version }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Validate version parity and Store release notes
+        id: version
+        shell: pwsh
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          Set-StrictMode -Version Latest
+          $ErrorActionPreference = 'Stop'
+
+          [xml]$propsXml = Get-Content -LiteralPath 'Directory.Build.props' -Raw
+          $verNode = $propsXml.SelectSingleNode('//PropertyGroup/Version')
+          if (-not $verNode -or [string]::IsNullOrWhiteSpace($verNode.InnerText)) {
+            throw 'Could not read <Version> from Directory.Build.props.'
+          }
+          $propsVersion = $verNode.InnerText.Trim()
+
+          $tag = if ($env:EVENT_NAME -eq 'push') {
+            $env:REF_NAME.Trim()
+          }
+          elseif (-not [string]::IsNullOrWhiteSpace($env:INPUT_TAG)) {
+            $env:INPUT_TAG.Trim()
+          }
+          else {
+            "v$propsVersion"
+          }
+
+          if ($tag -notmatch '^v(\d+\.\d+\.\d+)$') {
+            throw "Release tag '$tag' must match SemVer format vX.Y.Z."
+          }
+          $version = $Matches[1]
+          $expectedFourPart = "$version.0"
+
+          if ($propsVersion -ne $version) {
+            throw "Tag version '$version' does not match <Version>$propsVersion</Version> in Directory.Build.props."
+          }
+
+          [xml]$manifestXml = Get-Content -LiteralPath 'src\DevTunnelUi.App\Package.appxmanifest' -Raw
+          $ns = New-Object System.Xml.XmlNamespaceManager($manifestXml.NameTable)
+          $ns.AddNamespace('m', 'http://schemas.microsoft.com/appx/manifest/foundation/windows10')
+          $identity = $manifestXml.SelectSingleNode('/m:Package/m:Identity', $ns)
+          if (-not $identity) {
+            throw 'Could not read <Identity> from src/DevTunnelUi.App/Package.appxmanifest.'
+          }
+          $manifestVersion = $identity.GetAttribute('Version').Trim()
+          if ($manifestVersion -ne $expectedFourPart) {
+            throw "Tag version '$version' (expected '$expectedFourPart') does not match Package.appxmanifest <Identity Version='$manifestVersion'>."
+          }
+
+          Write-Host "[OK] 3-way version parity confirmed: tag=$tag, Directory.Build.props=$propsVersion, Package.appxmanifest=$manifestVersion" -ForegroundColor Green
+
+          $notesPath = "store\release-notes\$tag.txt"
+          if (-not (Test-Path -LiteralPath $notesPath -PathType Leaf)) {
+            throw "Required Store release notes file missing: '$notesPath'."
+          }
+
+          if (Test-Path -LiteralPath 'packaging\New-StoreReleaseNotes.ps1' -PathType Leaf) {
+            .\packaging\New-StoreReleaseNotes.ps1 -Version $version -OutputPath $notesPath -ValidateOnly
+          }
+          else {
+            $notesText = (Get-Content -LiteralPath $notesPath -Raw).Trim()
+            if ([string]::IsNullOrWhiteSpace($notesText)) {
+              throw "Store release notes file '$notesPath' is empty."
+            }
+            if ($notesText.Length -gt 1500) {
+              throw "Store release notes '$notesPath' is $($notesText.Length) characters, exceeding the 1,500-character Partner Center limit."
+            }
+            Write-Host "[OK] $notesPath ($($notesText.Length) / 1500 characters)" -ForegroundColor Green
+          }
+
+          if (Test-Path -LiteralPath 'packaging\Test-StoreListing.ps1' -PathType Leaf) {
+            .\packaging\Test-StoreListing.ps1 -Version $version
+          }
+
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Run unit tests
+        shell: pwsh
+        run: dotnet test tests\DevTunnelUi.Tests\DevTunnelUi.Tests.csproj -p:Platform=x64 -c Release
+
+  build:
+    needs: validate
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [ x64, arm64 ]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Ensure ARM64 MSVC cross-compile tools
+        if: matrix.platform == 'arm64'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $installer = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vs_installer.exe"
+          $installPath = & $vswhere -latest -products * -requires Microsoft.Component.MSBuild -property installationPath | Select-Object -First 1
+          if (-not $installPath) { throw 'Visual Studio installation not found.' }
+          $hasArm64 = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.ARM64 -property installationPath 2>$null
+          if (-not $hasArm64) {
+            Write-Host 'Installing Microsoft.VisualStudio.Component.VC.Tools.ARM64...'
+            & $installer modify --installPath $installPath --passive --norestart --wait --add Microsoft.VisualStudio.Component.VC.Tools.ARM64
+            if ($LASTEXITCODE -notin @(0, 3010)) {
+              throw "Visual Studio Installer failed with exit code $LASTEXITCODE."
+            }
+          }
+
+      - name: Build WinUI 3 Native AOT MSIX (${{ matrix.platform }})
+        shell: pwsh
+        run: .\packaging\Build-Msix.ps1 -Configuration Release -Platform ${{ matrix.platform }}
+
+      - name: Verify MSIX package and symbols (${{ matrix.platform }})
+        shell: pwsh
+        env:
+          TARGET_PLATFORM: ${{ matrix.platform }}
+        run: |
+          Set-StrictMode -Version Latest
+          $ErrorActionPreference = 'Stop'
+          $verifyCmd = Get-Command .\packaging\Verify-Msix.ps1
+          $verifyArgs = @{
+            MsixPath     = "out\msix\DevTunnelUi_$($env:TARGET_PLATFORM).msix"
+            AppxSymPath  = "out\msix\DevTunnelUi_$($env:TARGET_PLATFORM).appxsym"
+          }
+          if ($verifyCmd.Parameters.ContainsKey('ExpectedArchitecture')) {
+            $verifyArgs['ExpectedArchitecture'] = $env:TARGET_PLATFORM
+          }
+          & .\packaging\Verify-Msix.ps1 @verifyArgs
+
+      - name: Upload ${{ matrix.platform }} MSIX and symbols
+        uses: actions/upload-artifact@v7
+        with:
+          name: DevTunnelUi-${{ matrix.platform }}-msix
+          path: |
+            out/msix/DevTunnelUi_${{ matrix.platform }}.msix
+            out/msix/DevTunnelUi_${{ matrix.platform }}.appxsym
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    needs: [ validate, build ]
+    runs-on: windows-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Download x64 MSIX artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: DevTunnelUi-x64-msix
+          path: out/msix
+
+      - name: Download arm64 MSIX artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: DevTunnelUi-arm64-msix
+          path: out/msix
+
+      - name: Assemble .msixbundle, .msixupload, and SHA256SUMS.txt
+        shell: pwsh
+        env:
+          RELEASE_VERSION: ${{ needs.validate.outputs.version }}
+        run: |
+          Set-StrictMode -Version Latest
+          $ErrorActionPreference = 'Stop'
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+
+          $version = $env:RELEASE_VERSION
+          $kitsBin = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\bin'
+          $makeappx = Get-ChildItem -LiteralPath $kitsBin -Directory |
+            Where-Object { $_.Name -match '^\d+\.\d+\.\d+\.\d+$' } |
+            Sort-Object { [version]$_.Name } -Descending |
+            ForEach-Object { Join-Path $_.FullName 'x64\makeappx.exe' } |
+            Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } |
+            Select-Object -First 1
+          if (-not $makeappx) {
+            throw 'makeappx.exe not found in installed Windows SDK.'
+          }
+
+          $releaseDir = Join-Path (Get-Location).Path 'out\release'
+          $bundleStage = Join-Path $env:RUNNER_TEMP 'msixbundle-stage'
+          $uploadStage = Join-Path $env:RUNNER_TEMP 'msixupload-stage'
+          Remove-Item -LiteralPath $releaseDir, $bundleStage, $uploadStage -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Path $releaseDir, $bundleStage, $uploadStage -Force | Out-Null
+
+          # Stage per-arch .msix as .appx so makeappx bundle accepts TargetPlatformMinVersion 10.0.19041.0.
+          Copy-Item -LiteralPath 'out\msix\DevTunnelUi_x64.msix' -Destination (Join-Path $bundleStage "DevTunnelUi_${version}_x64.appx") -Force
+          Copy-Item -LiteralPath 'out\msix\DevTunnelUi_arm64.msix' -Destination (Join-Path $bundleStage "DevTunnelUi_${version}_arm64.appx") -Force
+
+          $bundleName = "DevTunnelUi_${version}.msixbundle"
+          $bundlePath = Join-Path $uploadStage $bundleName
+          & $makeappx bundle /d $bundleStage /p $bundlePath /o
+          if ($LASTEXITCODE -ne 0) {
+            throw "makeappx bundle failed with exit code $LASTEXITCODE."
+          }
+
+          $x64SymDest = Join-Path $uploadStage "DevTunnelUi_${version}_x64.appxsym"
+          $arm64SymDest = Join-Path $uploadStage "DevTunnelUi_${version}_arm64.appxsym"
+          Copy-Item -LiteralPath 'out\msix\DevTunnelUi_x64.appxsym' -Destination $x64SymDest -Force
+          Copy-Item -LiteralPath 'out\msix\DevTunnelUi_arm64.appxsym' -Destination $arm64SymDest -Force
+
+          $uploadName = "DevTunnelUi_${version}.msixupload"
+          $uploadPath = Join-Path $releaseDir $uploadName
+          $zip = [System.IO.Compression.ZipFile]::Open($uploadPath, [System.IO.Compression.ZipArchiveMode]::Create)
+          try {
+            foreach ($file in @($bundlePath, $x64SymDest, $arm64SymDest)) {
+              [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $file, [System.IO.Path]::GetFileName($file), [System.IO.Compression.CompressionLevel]::Optimal) | Out-Null
+            }
+          }
+          finally {
+            $zip.Dispose()
+          }
+
+          # Verify assembled bundle and .msixupload contents
+          $verifyCmd = Get-Command .\packaging\Verify-Msix.ps1
+          if ($verifyCmd.Parameters.ContainsKey('MsixBundlePath') -and $verifyCmd.Parameters.ContainsKey('MsixUploadPath')) {
+            .\packaging\Verify-Msix.ps1 -MsixBundlePath $bundlePath -MsixUploadPath $uploadPath
+          }
+          else {
+            $checkZip = [System.IO.Compression.ZipFile]::OpenRead($uploadPath)
+            try {
+              $entries = @($checkZip.Entries | ForEach-Object { $_.FullName })
+              if (($entries | Where-Object { $_ -like '*.msixbundle' }).Count -ne 1) {
+                throw "Expected 1 .msixbundle inside '$uploadPath'."
+              }
+              if (($entries | Where-Object { $_ -like '*.appxsym' }).Count -ne 2) {
+                throw "Expected 2 .appxsym files inside '$uploadPath'."
+              }
+            }
+            finally {
+              $checkZip.Dispose()
+            }
+          }
+
+          # Generate SHA256SUMS.txt
+          $hash = (Get-FileHash -LiteralPath $uploadPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          $sumsPath = Join-Path $releaseDir 'SHA256SUMS.txt'
+          $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+          [System.IO.File]::WriteAllText($sumsPath, "$hash  $uploadName`n", $utf8NoBom)
+
+          Write-Host "[OK] Created $uploadPath ($((Get-Item $uploadPath).Length) bytes)" -ForegroundColor Green
+          Write-Host "[OK] SHA256SUMS.txt: $hash  $uploadName" -ForegroundColor Green
+
+      - name: Upload release artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: DevTunnelUi-${{ needs.validate.outputs.tag }}-release
+          path: |
+            out/release/DevTunnelUi_${{ needs.validate.outputs.version }}.msixupload
+            out/release/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Attest build provenance
+        if: github.event.repository.private == false
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: out/release/DevTunnelUi_${{ needs.validate.outputs.version }}.msixupload
+
+      - name: Publish or update GitHub Release
+        if: github.event_name == 'push' || inputs.publish_release == true
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.validate.outputs.tag }}
+          RELEASE_VERSION: ${{ needs.validate.outputs.version }}
+        run: |
+          Set-StrictMode -Version Latest
+          $ErrorActionPreference = 'Stop'
+
+          $tag = $env:RELEASE_TAG
+          $version = $env:RELEASE_VERSION
+          $notesFile = "store\release-notes\$tag.txt"
+          $uploadPath = "out\release\DevTunnelUi_${version}.msixupload"
+          $sumsPath = 'out\release\SHA256SUMS.txt'
+
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "Updating existing GitHub Release $tag..." -ForegroundColor Cyan
+            gh release edit $tag --title "DevTunnel UI $tag" --notes-file $notesFile
+            if ($LASTEXITCODE -ne 0) { throw "gh release edit failed with exit code $LASTEXITCODE." }
+            gh release upload $tag $uploadPath $sumsPath --clobber
+            if ($LASTEXITCODE -ne 0) { throw "gh release upload failed with exit code $LASTEXITCODE." }
+          }
+          else {
+            Write-Host "Creating GitHub Release $tag..." -ForegroundColor Cyan
+            gh release create $tag $uploadPath $sumsPath --title "DevTunnel UI $tag" --notes-file $notesFile
+            if ($LASTEXITCODE -ne 0) { throw "gh release create failed with exit code $LASTEXITCODE." }
+          }
