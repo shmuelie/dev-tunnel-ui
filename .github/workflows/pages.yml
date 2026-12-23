@@ -47,8 +47,63 @@ jobs:
           key: ${{ runner.os }}-docfx-${{ hashFiles('.config/dotnet-tools.json') }}
           restore-keys: |
             ${{ runner.os }}-docfx-
-      - run: dotnet tool restore
-      - run: dotnet docfx docs/docfx.json --warningsAsErrors
+      - name: Restore DocFX tool
+        run: dotnet tool restore
+      - name: Build DocFX site
+        run: dotnet docfx docs/docfx.json --warningsAsErrors
+      - name: Verify generated site assets and metadata
+        shell: pwsh
+        run: |
+          Set-StrictMode -Version Latest
+          $ErrorActionPreference = 'Stop'
+          $baseUrl = 'https://shmuelie.github.io/dev-tunnel-ui'
+          $appTitle = 'DevTunnel UI'
+          foreach ($asset in @(
+              'docs/_site/index.html',
+              'docs/_site/sitemap.xml',
+              'docs/_site/robots.txt',
+              'docs/_site/public/main.css',
+              'docs/_site/public/main.js',
+              'docs/_site/public/share.js',
+              'docs/_site/images/logo.svg',
+              'docs/_site/images/favicon.svg',
+              'docs/_site/images/favicon.ico',
+              'docs/_site/images/apple-touch-icon.png',
+              'docs/_site/images/social-preview.png'
+          )) {
+              if (-not (Test-Path -LiteralPath $asset)) {
+                  throw "Missing expected DocFX output asset: $asset"
+              }
+          }
+          $indexHtml = Get-Content -LiteralPath 'docs/_site/index.html' -Raw
+          if (-not $indexHtml.Contains("<title>$appTitle</title>")) {
+              throw "Expected deduplicated home title '<title>$appTitle</title>' in docs/_site/index.html."
+          }
+          $descCount = ([regex]::Matches($indexHtml, '<meta name="description"')).Count
+          if ($descCount -ne 1) {
+              throw "Expected exactly 1 <meta name=`"description`"> tag in docs/_site/index.html, found $descCount."
+          }
+          foreach ($needle in @(
+              'data-layout="landing"',
+              "<link rel=`"canonical`" href=`"$baseUrl/`">",
+              'property="og:type" content="website"',
+              'property="og:title"',
+              'property="og:description"',
+              "property=`"og:url`" content=`"$baseUrl/`"",
+              "property=`"og:image`" content=`"$baseUrl/images/social-preview.png`"",
+              'property="og:image:type" content="image/png"',
+              'name="twitter:card" content="summary_large_image"',
+              "name=`"twitter:image`" content=`"$baseUrl/images/social-preview.png`"",
+              'images/logo.svg',
+              'images/favicon.ico',
+              'images/favicon.svg',
+              'images/apple-touch-icon.png',
+              'public/share.js'
+          )) {
+              if (-not $indexHtml.Contains($needle)) {
+                  throw "Missing expected metadata or asset reference in docs/_site/index.html: $needle"
+              }
+          }
 
   build:
     if: github.event_name != 'pull_request'
@@ -70,8 +125,63 @@ jobs:
           key: ${{ runner.os }}-docfx-${{ hashFiles('.config/dotnet-tools.json') }}
           restore-keys: |
             ${{ runner.os }}-docfx-
-      - run: dotnet tool restore
-      - run: dotnet docfx docs/docfx.json --warningsAsErrors
+      - name: Restore DocFX tool
+        run: dotnet tool restore
+      - name: Build DocFX site
+        run: dotnet docfx docs/docfx.json --warningsAsErrors
+      - name: Verify generated site assets and metadata
+        shell: pwsh
+        run: |
+          Set-StrictMode -Version Latest
+          $ErrorActionPreference = 'Stop'
+          $baseUrl = 'https://shmuelie.github.io/dev-tunnel-ui'
+          $appTitle = 'DevTunnel UI'
+          foreach ($asset in @(
+              'docs/_site/index.html',
+              'docs/_site/sitemap.xml',
+              'docs/_site/robots.txt',
+              'docs/_site/public/main.css',
+              'docs/_site/public/main.js',
+              'docs/_site/public/share.js',
+              'docs/_site/images/logo.svg',
+              'docs/_site/images/favicon.svg',
+              'docs/_site/images/favicon.ico',
+              'docs/_site/images/apple-touch-icon.png',
+              'docs/_site/images/social-preview.png'
+          )) {
+              if (-not (Test-Path -LiteralPath $asset)) {
+                  throw "Missing expected DocFX output asset: $asset"
+              }
+          }
+          $indexHtml = Get-Content -LiteralPath 'docs/_site/index.html' -Raw
+          if (-not $indexHtml.Contains("<title>$appTitle</title>")) {
+              throw "Expected deduplicated home title '<title>$appTitle</title>' in docs/_site/index.html."
+          }
+          $descCount = ([regex]::Matches($indexHtml, '<meta name="description"')).Count
+          if ($descCount -ne 1) {
+              throw "Expected exactly 1 <meta name=`"description`"> tag in docs/_site/index.html, found $descCount."
+          }
+          foreach ($needle in @(
+              'data-layout="landing"',
+              "<link rel=`"canonical`" href=`"$baseUrl/`">",
+              'property="og:type" content="website"',
+              'property="og:title"',
+              'property="og:description"',
+              "property=`"og:url`" content=`"$baseUrl/`"",
+              "property=`"og:image`" content=`"$baseUrl/images/social-preview.png`"",
+              'property="og:image:type" content="image/png"',
+              'name="twitter:card" content="summary_large_image"',
+              "name=`"twitter:image`" content=`"$baseUrl/images/social-preview.png`"",
+              'images/logo.svg',
+              'images/favicon.ico',
+              'images/favicon.svg',
+              'images/apple-touch-icon.png',
+              'public/share.js'
+          )) {
+              if (-not $indexHtml.Contains($needle)) {
+                  throw "Missing expected metadata or asset reference in docs/_site/index.html: $needle"
+              }
+          }
       - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
         with:
           enablement: true

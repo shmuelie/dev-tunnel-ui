@@ -1,7 +1,5 @@
 {{!Licensed to the .NET Foundation under one or more agreements. The .NET Foundation licenses this file to you under the MIT license.}}
 {{!include(/^public/.*/)}}
-{{!include(favicon.ico)}}
-{{!include(logo.svg)}}
 <!DOCTYPE html>
 <html {{#_lang}}lang="{{_lang}}"{{/_lang}}{{#_dir}} dir="{{_dir}}"{{/_dir}}>
   <head>
@@ -14,14 +12,16 @@
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
       <meta name="title" content="{{#_pageTitle}}{{_pageTitle}}{{/_pageTitle}}{{^_pageTitle}}{{#title}}{{title}}{{/title}}{{^title}}{{>partials/title}}{{/title}}{{#_appTitle}} | {{_appTitle}}{{/_appTitle}}{{/_pageTitle}}">
       {{#_effectiveDescription}}<meta name="description" content="{{_effectiveDescription}}">{{/_effectiveDescription}}
+      {{^_effectiveDescription}}{{#description}}<meta name="description" content="{{description}}">{{/description}}{{^description}}{{#_defaultDescription}}<meta name="description" content="{{_defaultDescription}}">{{/_defaultDescription}}{{/description}}{{/_effectiveDescription}}
       {{#_canonicalUrl}}<link rel="canonical" href="{{_canonicalUrl}}">{{/_canonicalUrl}}
       <meta property="og:type" content="website">
       {{#_appName}}<meta property="og:site_name" content="{{_appName}}">{{/_appName}}
-      <meta property="og:title" content="{{#_ogTitle}}{{_ogTitle}}{{/_ogTitle}}{{^_ogTitle}}{{_appTitle}}{{/_ogTitle}}">
+      <meta property="og:title" content="{{#_ogTitle}}{{_ogTitle}}{{/_ogTitle}}{{^_ogTitle}}{{#title}}{{title}}{{/title}}{{^title}}{{>partials/title}}{{/title}}{{/_ogTitle}}">
       {{#_effectiveDescription}}<meta property="og:description" content="{{_effectiveDescription}}">{{/_effectiveDescription}}
       {{#_canonicalUrl}}<meta property="og:url" content="{{_canonicalUrl}}">{{/_canonicalUrl}}
       {{#_socialImageUrl}}
       <meta property="og:image" content="{{_socialImageUrl}}">
+      <meta property="og:image:type" content="image/png">
       <meta property="og:image:width" content="1200">
       <meta property="og:image:height" content="630">
       {{#_socialImageAlt}}<meta property="og:image:alt" content="{{_socialImageAlt}}">{{/_socialImageAlt}}
@@ -29,10 +29,14 @@
       <meta name="twitter:image" content="{{_socialImageUrl}}">
       {{#_socialImageAlt}}<meta name="twitter:image:alt" content="{{_socialImageAlt}}">{{/_socialImageAlt}}
       {{/_socialImageUrl}}
-      <meta name="twitter:title" content="{{#_ogTitle}}{{_ogTitle}}{{/_ogTitle}}{{^_ogTitle}}{{_appTitle}}{{/_ogTitle}}">
+      {{^_socialImageUrl}}
+      <meta name="twitter:card" content="summary">
+      {{/_socialImageUrl}}
+      <meta name="twitter:title" content="{{#_ogTitle}}{{_ogTitle}}{{/_ogTitle}}{{^_ogTitle}}{{#title}}{{title}}{{/title}}{{^title}}{{>partials/title}}{{/title}}{{/_ogTitle}}">
       {{#_effectiveDescription}}<meta name="twitter:description" content="{{_effectiveDescription}}">{{/_effectiveDescription}}
-      <link rel="icon" href="{{_rel}}images/favicon.ico" sizes="any">
-      <link rel="icon" href="{{_rel}}{{{_appFaviconPath}}}{{^_appFaviconPath}}images/icon.svg{{/_appFaviconPath}}" type="image/svg+xml">
+      <link rel="icon" href="{{_rel}}{{{_appFaviconPath}}}{{^_appFaviconPath}}images/favicon.ico{{/_appFaviconPath}}" sizes="any">
+      <link rel="icon" href="{{_rel}}images/favicon.svg" type="image/svg+xml">
+      <link rel="apple-touch-icon" href="{{_rel}}images/apple-touch-icon.png">
       {{#_isRtl}}<link rel="stylesheet" href="{{_rel}}public/docfx.rtl.min.css">{{/_isRtl}}{{^_isRtl}}<link rel="stylesheet" href="{{_rel}}public/docfx.min.css">{{/_isRtl}}
       <link rel="stylesheet" href="{{_rel}}public/main.css">
       <meta name="docfx:navrel" content="{{_navRel}}">
@@ -78,7 +82,7 @@
       <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
         <div class="container-xxl flex-nowrap">
           <a class="navbar-brand" href="{{_appLogoUrl}}{{^_appLogoUrl}}{{_rel}}index.html{{/_appLogoUrl}}">
-            <img id="logo" class="svg" src="{{_rel}}{{{_appLogoPath}}}{{^_appLogoPath}}logo.svg{{/_appLogoPath}}" alt="{{_appName}}" >
+            <img id="logo" class="svg" src="{{_rel}}{{{_appLogoPath}}}{{^_appLogoPath}}images/logo.svg{{/_appLogoPath}}" alt="{{_appName}}">
             {{_appName}}
           </a>
           <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="{{__global.toggleNavigation}}">
@@ -133,25 +137,30 @@
           {{!body}}
         </article>
 
-        {{^_disableContribution}}
-        <div class="contribution d-print-none">
-          {{#sourceurl}}
-          <a href="{{sourceurl}}" class="edit-link">{{__global.improveThisDoc}}</a>
-          {{/sourceurl}}
-          {{^sourceurl}}{{#docurl}}
-          <a href="{{docurl}}" class="edit-link">{{__global.improveThisDoc}}</a>
-          {{/docurl}}{{/sourceurl}}
-          <button id="share-page-btn"
-                  type="button"
+        <div class="page-actions d-print-none">
+          {{^_disableContribution}}
+          <div class="contribution">
+            {{#sourceurl}}
+            <a href="{{sourceurl}}" class="edit-link">{{__global.improveThisDoc}}</a>
+            {{/sourceurl}}
+            {{^sourceurl}}{{#docurl}}
+            <a href="{{docurl}}" class="edit-link">{{__global.improveThisDoc}}</a>
+            {{/docurl}}{{/sourceurl}}
+          </div>
+          {{/_disableContribution}}
+
+          <button type="button"
+                  id="share-page-btn"
                   class="btn btn-sm btn-outline-secondary share-page-btn"
                   hidden
-                  data-share-title="{{#_ogTitle}}{{_ogTitle}}{{/_ogTitle}}{{^_ogTitle}}{{_appTitle}}{{/_ogTitle}}"
+                  data-share-title="{{#_ogTitle}}{{_ogTitle}}{{/_ogTitle}}{{^_ogTitle}}{{#title}}{{title}}{{/title}}{{^title}}{{>partials/title}}{{/title}}{{/_ogTitle}}"
                   data-share-text="{{_effectiveDescription}}"
-                  data-share-url="{{_canonicalUrl}}">
-            <i class="bi bi-share" aria-hidden="true"></i> Share
+                  data-share-url="{{_canonicalUrl}}"
+                  aria-label="Share this page">
+            <i class="bi bi-share" aria-hidden="true"></i>
+            <span>Share</span>
           </button>
         </div>
-        {{/_disableContribution}}
 
         {{^_disableNextArticle}}
         <div class="next-article d-print-none border-top" id="nextArticle"></div>

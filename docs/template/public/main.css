@@ -5,12 +5,23 @@
   flex-shrink: 0;
 }
 
-body:not([data-search]) > main > .content > .contribution {
+.page-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
+  margin-top: 2rem;
+}
+
+.page-actions .contribution {
+  margin-top: 0;
+}
+
+.share-page-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
 }
 
 .share-page-btn[hidden] {

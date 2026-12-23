@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630" role="img" aria-label="DevTunnel UI — Native WinUI 3 dashboard and system tray companion for Microsoft Dev Tunnels">
+  <defs>
+    <linearGradient id="canvas-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0B1628" />
+      <stop offset="100%" stop-color="#0D315C" />
+    </linearGradient>
+    <linearGradient id="top-bar" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#1982DC" />
+      <stop offset="100%" stop-color="#62D0FF" />
+    </linearGradient>
+    <linearGradient id="icon-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1982DC" />
+      <stop offset="100%" stop-color="#0B5EA8" />
+    </linearGradient>
+  </defs>
+
+  <rect width="1200" height="630" fill="url(#canvas-bg)" />
+  <circle cx="1040" cy="150" r="270" fill="#62D0FF" fill-opacity="0.08" />
+  <circle cx="70" cy="560" r="215" fill="#62D0FF" fill-opacity="0.07" />
+  <rect x="0" y="0" width="1200" height="8" fill="url(#top-bar)" />
+
+  <!-- Brand Emblem -->
+  <g transform="translate(96, 175) scale(1.71875)">
+    <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#icon-bg)" />
+    <path d="M 28 96 V 64 A 36 36 0 0 1 100 64 V 96" fill="none" stroke="#FFFFFF" stroke-width="10" stroke-linecap="butt" />
+    <path d="M 43 96 V 64 A 21 21 0 0 1 85 64 V 96" fill="none" stroke="#62D0FF" stroke-width="8.5" stroke-linecap="butt" />
+    <circle cx="64" cy="70" r="10.5" fill="#FFFFFF" />
+  </g>
+
+  <!-- Title & Tagline -->
+  <text x="372" y="246" fill="#FFFFFF" font-family="'Segoe UI', system-ui, -apple-system, sans-serif" font-size="72" font-weight="700" letter-spacing="-0.5">DevTunnel UI</text>
+  <text x="372" y="306" fill="#D2E2F5" font-family="'Segoe UI', system-ui, -apple-system, sans-serif" font-size="32" font-weight="400">Native WinUI 3 dashboard and system tray</text>
+  <text x="372" y="348" fill="#D2E2F5" font-family="'Segoe UI', system-ui, -apple-system, sans-serif" font-size="32" font-weight="400">companion for Microsoft Dev Tunnels</text>
+
+  <!-- Feature Badges -->
+  <g font-family="'Segoe UI', system-ui, -apple-system, sans-serif" font-size="18" font-weight="600" fill="#E8F3FF">
+    <rect x="372" y="388" width="172" height="38" rx="4" fill="#194B7A" fill-opacity="0.55" stroke="#3B7BB5" stroke-width="1.2" />
+    <text x="458" y="413" text-anchor="middle">WinUI 3 + Mica</text>
+
+    <rect x="558" y="388" width="136" height="38" rx="4" fill="#194B7A" fill-opacity="0.55" stroke="#3B7BB5" stroke-width="1.2" />
+    <text x="626" y="413" text-anchor="middle">Native AOT</text>
+
+    <rect x="708" y="388" width="138" height="38" rx="4" fill="#194B7A" fill-opacity="0.55" stroke="#3B7BB5" stroke-width="1.2" />
+    <text x="777" y="413" text-anchor="middle">Official SDK</text>
+
+    <rect x="860" y="388" width="168" height="38" rx="4" fill="#194B7A" fill-opacity="0.55" stroke="#3B7BB5" stroke-width="1.2" />
+    <text x="944" y="413" text-anchor="middle">Zero Telemetry</text>
+  </g>
+
+  <!-- Footer -->
+  <text x="96" y="566" fill="#8AA4C1" font-family="'Segoe UI', system-ui, -apple-system, sans-serif" font-size="24" font-weight="400">shmuelie.github.io/dev-tunnel-ui  ·  MIT License</text>
+</svg>

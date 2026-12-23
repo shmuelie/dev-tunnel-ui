@@ -1,4 +1,5 @@
 ---
+_layout: landing
 title: DevTunnel UI
 description: Native WinUI 3 dashboard and system tray companion for Microsoft Dev Tunnels, built directly on the official .NET SDK with Native AOT and zero telemetry.
 ---
