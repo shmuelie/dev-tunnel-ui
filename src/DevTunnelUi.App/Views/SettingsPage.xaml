@@ -306,6 +306,7 @@
                 <ctk:SettingsExpander.Items>
                     <ctk:SettingsCard ContentAlignment="Vertical" Header="Project &amp; Legal Links">
                         <ctk:WrapPanel HorizontalSpacing="8" VerticalSpacing="8">
+                            <HyperlinkButton Command="{x:Bind ViewModel.OpenDocumentationCommand}" Content="Documentation" />
                             <HyperlinkButton Command="{x:Bind ViewModel.OpenRepositoryCommand}" Content="GitHub Repository" />
                             <HyperlinkButton Command="{x:Bind ViewModel.OpenPrivacyPolicyCommand}" Content="Privacy Policy" />
                             <HyperlinkButton Command="{x:Bind ViewModel.OpenSecurityPolicyCommand}" Content="Security Policy" />
