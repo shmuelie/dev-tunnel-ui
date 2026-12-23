@@ -74,6 +74,8 @@
     <Content Include="Assets\*.ico" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\THIRD-PARTY-NOTICES.txt" Link="THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="$(BundledProxyExe)" Link="DevTunnelUi.Proxy.exe" Condition="'$(BundledProxyExe)' != '' and Exists('$(BundledProxyExe)')" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="$(BundledDscExe)" Link="DevTunnelUi.Dsc.exe" Condition="'$(BundledDscExe)' != '' and Exists('$(BundledDscExe)')" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\DevTunnelUi.Dsc\Manifests\*.dsc.resource.json" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

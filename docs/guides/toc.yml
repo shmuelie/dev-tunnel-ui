@@ -8,5 +8,7 @@
   href: tunnels-and-sessions.md
 - name: SSH & dtssh Integration
   href: ssh-and-dtssh.md
+- name: Microsoft DSC v3 Configuration
+  href: dsc.md
 - name: Troubleshooting & Diagnostics
   href: troubleshooting.md

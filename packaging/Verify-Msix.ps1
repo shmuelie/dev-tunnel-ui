@@ -159,7 +159,7 @@ try {
     Write-Host "  [OK] THIRD-PARTY-NOTICES.txt present ($($noticesEntry.Length) bytes)" -ForegroundColor Green
 
     $appBinaries = @($zip.Entries | Where-Object {
-        $_.FullName -imatch '^DevTunnelUi\.(App|Core|ViewModels|Proxy)\.(exe|dll)$'
+        $_.FullName -imatch '^DevTunnelUi\.(App|Core|ViewModels|Proxy|Dsc)\.(exe|dll)$'
     })
     if ($appBinaries.Count -eq 0) {
         throw "No DevTunnelUi app binaries found inside '$resolvedMsix'."
@@ -170,6 +170,18 @@ try {
         throw "Bundled ProxyCommand helper 'DevTunnelUi.Proxy.exe' is missing from MSIX package '$resolvedMsix'."
     }
     Write-Host "  [OK] DevTunnelUi.Proxy.exe present ($($proxyEntry.Length) bytes)" -ForegroundColor Green
+
+    $dscEntry = $zip.Entries | Where-Object { $_.FullName -ieq 'DevTunnelUi.Dsc.exe' } | Select-Object -First 1
+    if (-not $dscEntry) {
+        throw "Bundled DSC v3 host 'DevTunnelUi.Dsc.exe' is missing from MSIX package '$resolvedMsix'."
+    }
+    Write-Host "  [OK] DevTunnelUi.Dsc.exe present ($($dscEntry.Length) bytes)" -ForegroundColor Green
+
+    $dscManifests = @($zip.Entries | Where-Object { $_.FullName -imatch '^[^/\\]+\.dsc\.resource\.json$' })
+    if ($dscManifests.Count -lt 3) {
+        throw "Expected at least 3 root *.dsc.resource.json manifests inside '$resolvedMsix', found $($dscManifests.Count)."
+    }
+    Write-Host "  [OK] $($dscManifests.Count) root DSC v3 resource manifest(s) present" -ForegroundColor Green
 
     foreach ($entry in $appBinaries) {
         $bytes = Read-ZipEntryBytes -Entry $entry

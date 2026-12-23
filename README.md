@@ -19,6 +19,7 @@ A native **WinUI 3 + System Tray** desktop companion for **Microsoft Dev Tunnels
 | `src/DevTunnelUi.ViewModels/` | WinUI-free `CommunityToolkit.Mvvm` ViewModels (`AsyncPageViewModelBase` 2-minute TTL caching, `StartupAutoHostCoordinator`, `SshHostViewModel`, `SshConfigViewModel`, explicit `IMessenger`, zero-reflection `ValidatableDialogViewModel`) |
 | `src/DevTunnelUi.App/` | WinUI 3 Mica dashboard with extended title bar, global tunnel search, compiled `{x:Bind}` / `ItemsRepeater`, AOT-safe Windows Community Toolkit controls, system tray icon/menu, dialogs, and single-project MSIX manifest |
 | `src/DevTunnelUi.Proxy/` | Native AOT console OpenSSH `ProxyCommand` helper (`DevTunnelUi.Proxy.exe` / MSIX `AppExecutionAlias` `devtunnelui-ssh.exe`) |
+| `src/DevTunnelUi.Dsc/` | Native AOT Microsoft DSC v3 resource host (`DevTunnelUi.Dsc.exe` / MSIX `AppExecutionAlias` `devtunnelui-dsc.exe`) powered by `Shmuelie.Dsc` with root `*.dsc.resource.json` manifests |
 | `tests/DevTunnelUi.Tests/` | xUnit v3 tests for auth, management, access control, session lifecycle, SSH/proxy/sshd, startup auto-host, ViewModels, and dialog validation |
 | `docs/` | DocFX `modern` documentation site published to GitHub Pages (pinned in `.config/dotnet-tools.json`) |
 | `packaging/Build-Msix.ps1` | Standalone MSIX, `.appxsym`, & `.msixbundle` build/verification/registration script |

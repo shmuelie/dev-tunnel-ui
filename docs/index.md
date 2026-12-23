@@ -23,6 +23,7 @@ description: Native WinUI 3 dashboard and system tray companion for Microsoft De
 | [Authentication & Token Cache](guides/authentication.md) | Microsoft WAM, GitHub device flow, direct tokens, and `devtunnel.exe` cache interoperability |
 | [Tunnels, Ports & Access Control](guides/tunnels-and-sessions.md) | Creating tunnels, hosting & connecting in-process, port forwarding, ACLs, tray quick-host, and startup auto-hosting |
 | [SSH & `dtssh` Integration](guides/ssh-and-dtssh.md) | Hosting SSH on this machine (user-mode or Windows service `sshd`), built-in `devtunnelui-ssh.exe` ProxyCommand, and managing `~/.ssh/config` |
+| [Microsoft DSC v3 Configuration](guides/dsc.md) | Declarative `.dsc.yaml` configuration for settings, pinned auto-host tunnels, and managed SSH Host entries (`devtunnelui-dsc.exe`) |
 | [Troubleshooting & Diagnostics](guides/troubleshooting.md) | Quotas, clusters, in-memory SDK trace logs, and SSH / connection fixes |
 | [Privacy Policy](../PRIVACY.md) | Local storage, DPAPI encryption, and direct Microsoft/GitHub service connections |
 | [Security Policy](../SECURITY.md) | Full-trust MSIX boundaries, DPAPI token cache, SSH hosting security, and vulnerability reporting |

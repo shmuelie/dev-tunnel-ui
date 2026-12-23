@@ -18,6 +18,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\DevTunnelUi.Core\DevTunnelUi.Core.csproj" />
     <ProjectReference Include="..\..\src\DevTunnelUi.ViewModels\DevTunnelUi.ViewModels.csproj" />
+    <ProjectReference Include="..\..\src\DevTunnelUi.Dsc\DevTunnelUi.Dsc.csproj" />
   </ItemGroup>
 
 </Project>
