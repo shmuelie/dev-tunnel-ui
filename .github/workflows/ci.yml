@@ -82,9 +82,9 @@ jobs:
         shell: pwsh
         run: .\packaging\Build-Msix.ps1 -Configuration Release -Platform ${{ matrix.platform }}
 
-      - name: Verify MSIX notices and release artifact path hygiene (${{ matrix.platform }})
+      - name: Verify MSIX manifest, payload, architecture, and path hygiene (${{ matrix.platform }})
         shell: pwsh
-        run: .\packaging\Verify-Msix.ps1 -MsixPath out\msix\DevTunnelUi_${{ matrix.platform }}.msix -AppxSymPath out\msix\DevTunnelUi_${{ matrix.platform }}.appxsym
+        run: .\packaging\Verify-Msix.ps1 -MsixPath out\msix\DevTunnelUi_${{ matrix.platform }}.msix -AppxSymPath out\msix\DevTunnelUi_${{ matrix.platform }}.appxsym -ExpectedArchitecture ${{ matrix.platform }}
 
       - name: Upload ${{ matrix.platform }} MSIX and symbols artifacts
         uses: actions/upload-artifact@v7
@@ -94,3 +94,53 @@ jobs:
             out/msix/DevTunnelUi_${{ matrix.platform }}.msix
             out/msix/DevTunnelUi_${{ matrix.platform }}.appxsym
           if-no-files-found: error
+          retention-days: 14
+
+  bundle-verify:
+    needs: package
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Download x64 MSIX artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: DevTunnelUi-x64-msix
+          path: out/msix
+
+      - name: Download arm64 MSIX artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: DevTunnelUi-arm64-msix
+          path: out/msix
+
+      - name: Assemble and verify dual-architecture .msixbundle
+        shell: pwsh
+        run: |
+          Set-StrictMode -Version Latest
+          $ErrorActionPreference = 'Stop'
+
+          $kitsBin = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\bin'
+          $makeappx = Get-ChildItem -LiteralPath $kitsBin -Directory |
+            Where-Object { $_.Name -match '^\d+\.\d+\.\d+\.\d+$' } |
+            Sort-Object { [version]$_.Name } -Descending |
+            ForEach-Object { Join-Path $_.FullName 'x64\makeappx.exe' } |
+            Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } |
+            Select-Object -First 1
+          if (-not $makeappx) { throw 'makeappx.exe not found in installed Windows SDK.' }
+
+          $staging = Join-Path $env:RUNNER_TEMP 'msixbundle-staging'
+          New-Item -ItemType Directory -Path $staging -Force | Out-Null
+          Copy-Item -LiteralPath 'out\msix\DevTunnelUi_x64.msix' -Destination (Join-Path $staging 'DevTunnelUi_x64.appx') -Force
+          Copy-Item -LiteralPath 'out\msix\DevTunnelUi_arm64.msix' -Destination (Join-Path $staging 'DevTunnelUi_arm64.appx') -Force
+
+          & $makeappx bundle /d $staging /p 'out\DevTunnelUi.msixbundle' /o
+          if ($LASTEXITCODE -ne 0) { throw "makeappx bundle failed with exit code $LASTEXITCODE." }
+
+          .\packaging\Verify-Msix.ps1 -MsixBundlePath 'out\DevTunnelUi.msixbundle'
+
+          if (Test-Path -LiteralPath 'packaging\Test-StoreListing.ps1' -PathType Leaf) {
+            .\packaging\Test-StoreListing.ps1
+          }
