@@ -7,11 +7,21 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag to validate/build (e.g., v0.2.0). Defaults to v<Version> from Directory.Build.props.'
+        description: 'Release tag to validate/build (e.g., v1.0.0). Defaults to v<Version> from Directory.Build.props.'
         required: false
         type: string
       publish_release:
         description: 'Publish or update the GitHub Release (keep false for dry-run validation)'
+        required: false
+        default: false
+        type: boolean
+      submit_to_store:
+        description: 'Submit package & listing delta to Microsoft Partner Center (requires Store API secrets)'
+        required: false
+        default: false
+        type: boolean
+      replace_pending_store_draft:
+        description: 'Delete an existing uncommitted/failed Partner Center draft before creating a new submission'
         required: false
         default: false
         type: boolean
@@ -93,22 +103,14 @@ jobs:
             throw "Required Store release notes file missing: '$notesPath'."
           }
 
-          if (Test-Path -LiteralPath 'packaging\New-StoreReleaseNotes.ps1' -PathType Leaf) {
-            .\packaging\New-StoreReleaseNotes.ps1 -Version $version -OutputPath $notesPath -ValidateOnly
-          }
-          else {
-            $notesText = (Get-Content -LiteralPath $notesPath -Raw).Trim()
-            if ([string]::IsNullOrWhiteSpace($notesText)) {
-              throw "Store release notes file '$notesPath' is empty."
-            }
-            if ($notesText.Length -gt 1500) {
-              throw "Store release notes '$notesPath' is $($notesText.Length) characters, exceeding the 1,500-character Partner Center limit."
-            }
-            Write-Host "[OK] $notesPath ($($notesText.Length) / 1500 characters)" -ForegroundColor Green
-          }
-
-          if (Test-Path -LiteralPath 'packaging\Test-StoreListing.ps1' -PathType Leaf) {
-            .\packaging\Test-StoreListing.ps1 -Version $version
+          .\scripts\New-StoreReleaseNotes.ps1 -SelfTest
+          .\scripts\New-StoreReleaseNotes.ps1 -Version $version -OutFile $notesPath -ValidateOnly
+          .\scripts\Test-StoreListing.ps1 -SelfTest
+          .\scripts\Test-StoreListing.ps1 -Version $version
+          .\scripts\Build-StoreSubmissionBundle.ps1 -SelfTest
+          node --test scripts/Ci/Submit-MicrosoftStore.test.mjs
+          if ($LASTEXITCODE -ne 0) {
+            throw "Submit-MicrosoftStore.test.mjs failed with exit code $LASTEXITCODE."
           }
 
           "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
@@ -293,14 +295,86 @@ jobs:
             }
           }
 
-          # Generate SHA256SUMS.txt
-          $hash = (Get-FileHash -LiteralPath $uploadPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          Write-Host "[OK] Created $uploadPath ($((Get-Item $uploadPath).Length) bytes)" -ForegroundColor Green
+
+      - name: Resolve prior Store listing baseline & build delta bundle
+        id: store_bundle
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          RELEASE_VERSION: ${{ needs.validate.outputs.version }}
+        run: |
+          Set-StrictMode -Version Latest
+          $ErrorActionPreference = 'Stop'
+
+          $currentVer = [version]$env:RELEASE_VERSION
+          $isLatestStable = $true
+          $baselineRelease = $null
+          $baselineAssetName = $null
+          $baselineVersion = $null
+
+          $releasesJson = gh api --paginate "repos/$($env:GITHUB_REPOSITORY)/releases?per_page=100" --slurp
+          if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($releasesJson)) {
+            $pages = $releasesJson | ConvertFrom-Json
+            $allReleases = @($pages | ForEach-Object { $_ })
+            foreach ($rel in $allReleases) {
+              if ($rel.draft -or $rel.prerelease) { continue }
+              if ([string]$rel.tag_name -notmatch '^v(\d+\.\d+\.\d+)$') { continue }
+              $relVer = [version]$Matches[1]
+              if ($relVer -gt $currentVer) {
+                $isLatestStable = $false
+              }
+              if ($relVer -lt $currentVer) {
+                $zipAsset = @($rel.assets | Where-Object { $_.name -like '*_store-listing.zip' }) | Select-Object -First 1
+                if ($zipAsset -and ($null -eq $baselineVersion -or $relVer -gt $baselineVersion)) {
+                  $baselineVersion = $relVer
+                  $baselineRelease = [string]$rel.tag_name
+                  $baselineAssetName = [string]$zipAsset.name
+                }
+              }
+            }
+          }
+
+          $bundleArgs = @{
+            Version         = $env:RELEASE_VERSION
+            OutputDirectory = 'out\store-listing'
+            NoSaveState     = $true
+          }
+          if ($baselineRelease -and $baselineAssetName) {
+            $baselineDir = Join-Path $env:RUNNER_TEMP 'store-baseline'
+            New-Item -ItemType Directory -Path $baselineDir -Force | Out-Null
+            Write-Host "Downloading prior Store listing baseline '$baselineAssetName' from release '$baselineRelease'..." -ForegroundColor Cyan
+            gh release download $baselineRelease --pattern $baselineAssetName --dir $baselineDir --clobber
+            if ($LASTEXITCODE -ne 0) { throw "Failed downloading prior baseline '$baselineAssetName' from '$baselineRelease'." }
+            $bundleArgs['PreviousStatePath'] = Join-Path $baselineDir $baselineAssetName
+          }
+          else {
+            Write-Host 'No prior stable *_store-listing.zip baseline found; building full Store listing bundle.' -ForegroundColor Cyan
+            $bundleArgs['Full'] = $true
+          }
+
+          $listingZip = & .\scripts\Build-StoreSubmissionBundle.ps1 @bundleArgs | Select-Object -Last 1
+          $releaseDir = Join-Path (Get-Location).Path 'out\release'
+          $listingZipName = [System.IO.Path]::GetFileName($listingZip)
+          $destListingZip = Join-Path $releaseDir $listingZipName
+          Copy-Item -LiteralPath $listingZip -Destination $destListingZip -Force
+
+          # Rebuild SHA256SUMS.txt covering both .msixupload and *_store-listing.zip
+          $uploadName = "DevTunnelUi_$($env:RELEASE_VERSION).msixupload"
+          $uploadPath = Join-Path $releaseDir $uploadName
+          $sumLines = @(
+            "$((Get-FileHash -LiteralPath $uploadPath -Algorithm SHA256).Hash.ToLowerInvariant())  $uploadName",
+            "$((Get-FileHash -LiteralPath $destListingZip -Algorithm SHA256).Hash.ToLowerInvariant())  $listingZipName"
+          )
           $sumsPath = Join-Path $releaseDir 'SHA256SUMS.txt'
           $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
-          [System.IO.File]::WriteAllText($sumsPath, "$hash  $uploadName`n", $utf8NoBom)
+          [System.IO.File]::WriteAllText($sumsPath, (($sumLines -join "`n") + "`n"), $utf8NoBom)
 
-          Write-Host "[OK] Created $uploadPath ($((Get-Item $uploadPath).Length) bytes)" -ForegroundColor Green
-          Write-Host "[OK] SHA256SUMS.txt: $hash  $uploadName" -ForegroundColor Green
+          "listing_zip=$destListingZip" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "listing_zip_name=$listingZipName" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "is_latest_stable=$($isLatestStable.ToString().ToLowerInvariant())" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Write-Host "[OK] Store listing bundle ready: $listingZipName (is_latest_stable=$isLatestStable)" -ForegroundColor Green
 
       - name: Upload release artifacts
         uses: actions/upload-artifact@v7
@@ -308,6 +382,7 @@ jobs:
           name: DevTunnelUi-${{ needs.validate.outputs.tag }}-release
           path: |
             out/release/DevTunnelUi_${{ needs.validate.outputs.version }}.msixupload
+            out/release/DevTunnelUi_${{ needs.validate.outputs.version }}.0_store-listing.zip
             out/release/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 14
@@ -316,7 +391,9 @@ jobs:
         if: github.event.repository.private == false
         uses: actions/attest-build-provenance@v4
         with:
-          subject-path: out/release/DevTunnelUi_${{ needs.validate.outputs.version }}.msixupload
+          subject-path: |
+            out/release/DevTunnelUi_${{ needs.validate.outputs.version }}.msixupload
+            out/release/DevTunnelUi_${{ needs.validate.outputs.version }}.0_store-listing.zip
 
       - name: Publish or update GitHub Release
         if: github.event_name == 'push' || inputs.publish_release == true
@@ -333,6 +410,7 @@ jobs:
           $version = $env:RELEASE_VERSION
           $notesFile = "store\release-notes\$tag.txt"
           $uploadPath = "out\release\DevTunnelUi_${version}.msixupload"
+          $listingZipPath = "out\release\DevTunnelUi_${version}.0_store-listing.zip"
           $sumsPath = 'out\release\SHA256SUMS.txt'
 
           gh release view $tag *> $null
@@ -340,11 +418,53 @@ jobs:
             Write-Host "Updating existing GitHub Release $tag..." -ForegroundColor Cyan
             gh release edit $tag --title "DevTunnel UI $tag" --notes-file $notesFile
             if ($LASTEXITCODE -ne 0) { throw "gh release edit failed with exit code $LASTEXITCODE." }
-            gh release upload $tag $uploadPath $sumsPath --clobber
+            gh release upload $tag $uploadPath $listingZipPath $sumsPath --clobber
             if ($LASTEXITCODE -ne 0) { throw "gh release upload failed with exit code $LASTEXITCODE." }
           }
           else {
             Write-Host "Creating GitHub Release $tag..." -ForegroundColor Cyan
-            gh release create $tag $uploadPath $sumsPath --title "DevTunnel UI $tag" --notes-file $notesFile
+            gh release create $tag $uploadPath $listingZipPath $sumsPath --title "DevTunnel UI $tag" --notes-file $notesFile
             if ($LASTEXITCODE -ne 0) { throw "gh release create failed with exit code $LASTEXITCODE." }
+          }
+
+      - name: Evaluate Microsoft Store submission gate
+        id: store_gate
+        shell: pwsh
+        env:
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          PIPELINE_SOURCE_BRANCH: ${{ github.event_name == 'push' && github.ref || format('refs/tags/{0}', needs.validate.outputs.tag) }}
+          IS_PRERELEASE: 'false'
+          IS_LATEST_STABLE: ${{ steps.store_bundle.outputs.is_latest_stable }}
+          SUBMIT_TO_STORE: ${{ inputs.submit_to_store == true && 'true' || 'false' }}
+        run: node scripts/Ci/Submit-MicrosoftStore.mjs --evaluate-gate
+
+      - name: Submit package and listing delta to Microsoft Partner Center
+        if: steps.store_gate.outputs.should_submit == 'true'
+        shell: pwsh
+        env:
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          PIPELINE_SOURCE_BRANCH: ${{ github.event_name == 'push' && github.ref || format('refs/tags/{0}', needs.validate.outputs.tag) }}
+          IS_PRERELEASE: 'false'
+          IS_LATEST_STABLE: ${{ steps.store_bundle.outputs.is_latest_stable }}
+          SUBMIT_TO_STORE: ${{ inputs.submit_to_store == true && 'true' || 'false' }}
+          REPLACE_PENDING_STORE_DRAFT: ${{ inputs.replace_pending_store_draft == true && 'true' || 'false' }}
+          STORE_LISTING_JSON: store/listing.json
+          RELEASE_MSIXUPLOAD: out/release/DevTunnelUi_${{ needs.validate.outputs.version }}.msixupload
+          RELEASE_STORE_LISTING_ZIP: out/release/DevTunnelUi_${{ needs.validate.outputs.version }}.0_store-listing.zip
+          APP_PACKAGE_VERSION: ${{ needs.validate.outputs.version }}.0
+          STORE_TENANT_ID: ${{ secrets.STORE_TENANT_ID }}
+          STORE_CLIENT_ID: ${{ secrets.STORE_CLIENT_ID }}
+          STORE_CLIENT_SECRET: ${{ secrets.STORE_CLIENT_SECRET }}
+        run: |
+          Set-StrictMode -Version Latest
+          $ErrorActionPreference = 'Stop'
+          if ([string]::IsNullOrWhiteSpace($env:STORE_TENANT_ID) -or
+              [string]::IsNullOrWhiteSpace($env:STORE_CLIENT_ID) -or
+              [string]::IsNullOrWhiteSpace($env:STORE_CLIENT_SECRET)) {
+            Write-Warning 'Partner Center Submission API secrets (STORE_TENANT_ID, STORE_CLIENT_ID, STORE_CLIENT_SECRET) are not configured; skipping automated Store submission.'
+            return
+          }
+          node scripts/Ci/Submit-MicrosoftStore.mjs
+          if ($LASTEXITCODE -ne 0) {
+            throw "Partner Center submission failed with exit code $LASTEXITCODE."
           }

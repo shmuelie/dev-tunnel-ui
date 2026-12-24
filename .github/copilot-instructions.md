@@ -13,7 +13,8 @@ DevTunnel UI is a native **WinUI 3 + System Tray** companion for Microsoft Dev T
 - `src/DevTunnelUi.Dsc/` — Native AOT Microsoft DSC v3 resource host (`DevTunnelUi.Dsc.exe`, exposed via MSIX `uap5:AppExecutionAlias` `devtunnelui-dsc.exe`, `JsonSerializerIsReflectionEnabledByDefault=false`) built on `Shmuelie.Dsc.Hosting` + `Shmuelie.Dsc.SchemaGen` with committed `Manifests/*.dsc.resource.json` packaged at the MSIX root.
 - `tests/DevTunnelUi.Tests/` — xUnit v3 unit tests covering `Core` and `ViewModels` (do not add a project reference to `DevTunnelUi.App`).
 - `docs/` — DocFX `modern` documentation site (pinned in `.config/dotnet-tools.json`, deployed via `.github/workflows/pages.yml`).
-- `packaging/Build-Msix.ps1` — Builds `DevTunnelUi.Proxy.exe`, `x64` / `arm64` MSIX packages, publish-PDB `.appxsym` archives, and `.msixbundle`, and runs `packaging/Verify-Msix.ps1`.
+- `packaging/` — `Build-Msix.ps1` (builds `DevTunnelUi.Proxy.exe`, `DevTunnelUi.Dsc.exe`, `x64` / `arm64` MSIX packages, publish-PDB `.appxsym` archives, and `.msixbundle`) and `Verify-Msix.ps1`.
+- `store/` & `scripts/` — Canonical Microsoft Store listing metadata (`store/listing.json`, Draft 2020-12 `store/listing.schema.json`), artwork (`store/assets/`), live-captured WinUI 3 screenshots (`store/screenshots/`), compliant MP4 trailer (`store/trailers/`), plain-text release notes (`store/release-notes/`), and cross-PowerShell (PS 7 + PS 5.1) Store automation scripts (`New-StoreAssets.ps1`, `New-StoreScreenshots.ps1`, `New-StoreTrailers.ps1`, `New-StoreReleaseNotes.ps1`, `Test-StoreListing.ps1`, `Build-StoreSubmissionBundle.ps1`, and `scripts/Ci/Submit-MicrosoftStore.mjs` + `.test.mjs`).
 
 ## Key Commands
 

@@ -4,6 +4,9 @@ All notable changes to DevTunnel UI will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+- Aligned Microsoft Store listing metadata (`store/listing.json`, closed Draft 2020-12 `store/listing.schema.json`), canonical kebab-case Partner Center artwork (`scripts/New-StoreAssets.ps1 -Scope All|Store|Msix`), authentic live-captured `1920×1080` WinUI 3 screenshots (`scripts/New-StoreScreenshots.ps1`), Partner Center-compliant overview MP4 trailer/thumbnail/WebVTT captions (`scripts/New-StoreTrailers.ps1`), cross-PowerShell release-notes/validator/delta-bundle scripts (`scripts/New-StoreReleaseNotes.ps1`, `scripts/Test-StoreListing.ps1`, `scripts/Build-StoreSubmissionBundle.ps1`), direct Partner Center Submission API automation (`scripts/Ci/Submit-MicrosoftStore.mjs`), and `Package.appxmanifest` (`mp:PhoneIdentity` + `uap17:UpdateWhileInUse=defer`) with the `shmuelie-microsoft-store` standard (#69).
+
 ## [1.0.0] - 2026-12-23
 
 ### Added

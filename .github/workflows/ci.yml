@@ -44,6 +44,52 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  store-validation:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Validate Store listing & self-tests (PowerShell 7)
+        shell: pwsh
+        run: |
+          Set-StrictMode -Version Latest
+          $ErrorActionPreference = 'Stop'
+          .\scripts\New-StoreReleaseNotes.ps1 -SelfTest
+          .\scripts\Test-StoreListing.ps1 -SelfTest
+          .\scripts\Test-StoreListing.ps1
+          .\scripts\Build-StoreSubmissionBundle.ps1 -SelfTest
+          [void](.\scripts\Build-StoreSubmissionBundle.ps1 -Full -NoSaveState -OutputDirectory "$env:RUNNER_TEMP\store-ps7")
+
+      - name: Validate Store listing & self-tests (Windows PowerShell 5.1)
+        shell: powershell
+        run: |
+          Set-StrictMode -Version Latest
+          $ErrorActionPreference = 'Stop'
+          .\scripts\New-StoreReleaseNotes.ps1 -SelfTest
+          .\scripts\Test-StoreListing.ps1 -SelfTest
+          .\scripts\Test-StoreListing.ps1
+          .\scripts\Build-StoreSubmissionBundle.ps1 -SelfTest
+          [void](.\scripts\Build-StoreSubmissionBundle.ps1 -Full -NoSaveState -OutputDirectory "$env:RUNNER_TEMP\store-ps5")
+
+      - name: Verify cross-PowerShell canonical listing-state.json parity
+        shell: pwsh
+        run: |
+          Set-StrictMode -Version Latest
+          $ErrorActionPreference = 'Stop'
+          $s7 = Get-ChildItem -LiteralPath "$env:RUNNER_TEMP\store-ps7" -Filter 'listing-state.json' -Recurse | Select-Object -First 1
+          $s5 = Get-ChildItem -LiteralPath "$env:RUNNER_TEMP\store-ps5" -Filter 'listing-state.json' -Recurse | Select-Object -First 1
+          if (-not $s7 -or -not $s5) { throw 'Missing listing-state.json from PS 7 or PS 5.1 smoke bundle.' }
+          $h7 = (Get-FileHash -LiteralPath $s7.FullName -Algorithm SHA256).Hash
+          $h5 = (Get-FileHash -LiteralPath $s5.FullName -Algorithm SHA256).Hash
+          if ($h7 -cne $h5) { throw "Cross-PowerShell listing-state.json SHA-256 mismatch: PS7=$h7 vs PS5=$h5" }
+          Write-Host "[OK] Cross-PowerShell listing-state.json SHA-256 identical: $h7" -ForegroundColor Green
+
+      - name: Run Partner Center Submission API client unit tests
+        shell: pwsh
+        run: node --test scripts/Ci/Submit-MicrosoftStore.test.mjs
+
   package:
     runs-on: windows-latest
     strategy:
@@ -140,7 +186,3 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "makeappx bundle failed with exit code $LASTEXITCODE." }
 
           .\packaging\Verify-Msix.ps1 -MsixBundlePath 'out\DevTunnelUi.msixbundle'
-
-          if (Test-Path -LiteralPath 'packaging\Test-StoreListing.ps1' -PathType Leaf) {
-            .\packaging\Test-StoreListing.ps1
-          }
