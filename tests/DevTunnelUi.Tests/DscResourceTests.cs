@@ -262,4 +262,24 @@ public sealed class DscResourceTests
             Directory.Delete(tempExport, recursive: true);
         }
     }
+
+    [Theory]
+    [InlineData("devtunnelui-ssh.exe", true)]
+    [InlineData("devtunnelui-ssh", true)]
+    [InlineData(@"C:\Users\dev\AppData\Local\Microsoft\WindowsApps\devtunnelui-ssh.exe", true)]
+    [InlineData(@"""C:\Users\dev\AppData\Local\Microsoft\WindowsApps\DEVTUNNELUI-SSH.EXE""", true)]
+    [InlineData("devtunnelui-dsc.exe", false)]
+    [InlineData(@"C:\Users\dev\AppData\Local\Microsoft\WindowsApps\devtunnelui-dsc.exe", false)]
+    [InlineData("DevTunnelUi.Dsc.exe", false)]
+    [InlineData("", false)]
+    public void IsInvokedAsSshProxy_MatchesExpectedAlias(string argv0, bool expected)
+    {
+        Assert.Equal(expected, DevTunnelUi.Dsc.Program.IsInvokedAsSshProxy([argv0]));
+    }
+
+    [Fact]
+    public void IsInvokedAsSshProxy_EmptyArgs_ReturnsFalse()
+    {
+        Assert.False(DevTunnelUi.Dsc.Program.IsInvokedAsSshProxy([]));
+    }
 }

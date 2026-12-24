@@ -114,12 +114,22 @@ function Get-ExpectedSourceMetadata {
         throw "Version drift between Directory.Build.props ('$propsVersion' -> '$expectedFourPart') and Package.appxmanifest ('$sourceVersion')."
     }
 
+    $sourceName = $idNode.GetAttribute('Name').Trim()
+    $sourcePublisher = $idNode.GetAttribute('Publisher').Trim()
+    if ($sourcePublisher -notmatch '^CN=[0-9A-Fa-f]{8}-([0-9A-Fa-f]{4}-){3}[0-9A-Fa-f]{12}$') {
+        throw "Source Package.appxmanifest Publisher '$sourcePublisher' must be a Partner Center GUID CN (CN=XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX) without placeholder or unsigned OID suffixes."
+    }
+
+    $pubDisplayNode = $manifestXml.SelectSingleNode('/m:Package/m:Properties/m:PublisherDisplayName', $ns)
+    $sourcePublisherDisplayName = if ($pubDisplayNode) { $pubDisplayNode.InnerText.Trim() } else { '' }
+
     return [pscustomobject]@{
-        Name          = $idNode.GetAttribute('Name').Trim()
-        Publisher     = $idNode.GetAttribute('Publisher').Trim()
-        PropsVersion  = $propsVersion
-        FourPart      = $expectedFourPart
-        SourceVersion = $sourceVersion
+        Name                 = $sourceName
+        Publisher            = $sourcePublisher
+        PublisherDisplayName = $sourcePublisherDisplayName
+        PropsVersion         = $propsVersion
+        FourPart             = $expectedFourPart
+        SourceVersion        = $sourceVersion
     }
 }
 
@@ -301,6 +311,7 @@ if ($MsixPath) {
         $ns = New-Object System.Xml.XmlNamespaceManager($pkgManifest.NameTable)
         $ns.AddNamespace('m', 'http://schemas.microsoft.com/appx/manifest/foundation/windows10')
         $ns.AddNamespace('uap', 'http://schemas.microsoft.com/appx/manifest/uap/windows10')
+        $ns.AddNamespace('uap5', 'http://schemas.microsoft.com/appx/manifest/uap/windows10/5')
 
         $identity = $pkgManifest.SelectSingleNode('/m:Package/m:Identity', $ns)
         if (-not $identity) {
@@ -311,12 +322,17 @@ if ($MsixPath) {
         $pkgPublisher = $identity.GetAttribute('Publisher').Trim()
         $pkgVersion = $identity.GetAttribute('Version').Trim()
         $pkgArch = $identity.GetAttribute('ProcessorArchitecture').Trim().ToLowerInvariant()
+        $pkgPubDisplayNode = $pkgManifest.SelectSingleNode('/m:Package/m:Properties/m:PublisherDisplayName', $ns)
+        $pkgPubDisplay = if ($pkgPubDisplayNode) { $pkgPubDisplayNode.InnerText.Trim() } else { '' }
 
         if ($pkgName -ne $expectedMeta.Name) {
             throw "Packaged Identity Name '$pkgName' does not match source manifest '$($expectedMeta.Name)'."
         }
         if ($pkgPublisher -ne $expectedMeta.Publisher) {
             throw "Packaged Identity Publisher '$pkgPublisher' does not match source manifest '$($expectedMeta.Publisher)'."
+        }
+        if ($expectedMeta.PublisherDisplayName -and $pkgPubDisplay -ne $expectedMeta.PublisherDisplayName) {
+            throw "Packaged PublisherDisplayName '$pkgPubDisplay' does not match source manifest '$($expectedMeta.PublisherDisplayName)'."
         }
         if ($pkgVersion -notmatch '^\d+\.\d+\.\d+\.0$') {
             throw "Packaged Identity Version '$pkgVersion' must be a 4-part Store version ending in .0."
@@ -343,6 +359,19 @@ if ($MsixPath) {
             throw "Missing Windows.Desktop <TargetDeviceFamily> in '$resolvedMsix'."
         }
         Write-Host '  [OK] Dependencies: self-contained (0 framework PackageDependency entries)' -ForegroundColor Green
+
+        # 2b. Confirm Microsoft Store single-Application rule and required App Execution Aliases
+        $applications = @($pkgManifest.SelectNodes('/m:Package/m:Applications/m:Application', $ns))
+        if ($applications.Count -ne 1) {
+            throw "Microsoft Store requires exactly 1 <Application> entry in AppxManifest.xml (found $($applications.Count)) in '$resolvedMsix'."
+        }
+        $aliases = @($pkgManifest.SelectNodes('//uap5:ExecutionAlias/@Alias', $ns) | ForEach-Object { $_.Value.Trim().ToLowerInvariant() })
+        foreach ($reqAlias in @('devtunnelui-ssh.exe', 'devtunnelui-dsc.exe')) {
+            if ($aliases -notcontains $reqAlias) {
+                throw "Required App Execution Alias '$reqAlias' is missing from AppxManifest.xml in '$resolvedMsix'."
+            }
+        }
+        Write-Host "  [OK] Applications: 1 Store-compliant <Application> with aliases ($($aliases -join ', '))" -ForegroundColor Green
 
         # 3. Verify visual assets referenced by manifest and runtime icons
         $requiredAssets = [System.Collections.Generic.List[string]]::new()

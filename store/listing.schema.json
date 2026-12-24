@@ -5,6 +5,8 @@
   "additionalProperties": false,
   "required": [
     "schemaVersion",
+    "storeId",
+    "packageIdentityName",
     "appName",
     "publisherDisplayName",
     "language",
@@ -20,12 +22,22 @@
     "websiteUrl",
     "ageRatingNotes",
     "capabilityJustifications",
+    "assets",
     "screenshots"
   ],
   "properties": {
     "schemaVersion": {
       "type": "integer",
       "const": 1
+    },
+    "storeId": {
+      "type": "string",
+      "pattern": "^[A-Z0-9]{12}$"
+    },
+    "packageIdentityName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 50
     },
     "appName": {
       "type": "string",
@@ -117,6 +129,22 @@
         "runFullTrust": { "type": "string", "minLength": 20 },
         "privateNetworkClientServer": { "type": "string", "minLength": 20 },
         "internetClient": { "type": "string", "minLength": 20 }
+      }
+    },
+    "assets": {
+      "type": "array",
+      "minItems": 7,
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "path", "width", "height"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "path": { "type": "string", "minLength": 1 },
+          "width": { "type": "integer", "minimum": 1 },
+          "height": { "type": "integer", "minimum": 1 }
+        }
       }
     },
     "screenshots": {
