@@ -4,11 +4,15 @@ All notable changes to DevTunnel UI will be documented in this file.
 
 ## [Unreleased]
 
-### Changed
-- Aligned `Package.appxmanifest` identity (`56889Shmuelie.DevTunnelUI`, Partner Center publisher GUID, `ProcessorArchitecture="neutral"`) and consolidated `devtunnelui-ssh.exe` and `devtunnelui-dsc.exe` App Execution Aliases under a single Microsoft Store-compliant `<Application>` element (with alias dispatch in `DevTunnelUi.Dsc.exe` forwarding SSH ProxyCommand invocations to `DevTunnelUi.Proxy.exe`) so Release packages pass Windows App Certification Kit (WACK).
+## [1.0.0] - 2026-12-23
 
 ### Added
-- Reproducible Partner Center Store listing artwork generator (`packaging/New-StoreAssets.ps1`), generated 7-size text-free artwork set under `store/assets/`, Store ID (`9NHFN4LMWL5M`) and package identity parity checks in `store/listing.json` / `packaging/Test-StoreListing.ps1`, and Partner Center identity + single-`<Application>` guards in `packaging/Verify-Msix.ps1`.
+- Initial Microsoft Store release (`x64` and `arm64` self-contained Native AOT MSIX bundle) built directly on the official `Microsoft.DevTunnels` .NET SDK with zero telemetry.
+- Reproducible Partner Center Store listing artwork generator (`packaging/New-StoreAssets.ps1`), 7-size text-free artwork set under `store/assets/`, Store ID (`9NHFN4LMWL5M`) and package identity parity checks in `store/listing.json` / `packaging/Test-StoreListing.ps1`, and Partner Center identity + single-`<Application>` guards in `packaging/Verify-Msix.ps1` (#67).
+- Tag-driven release workflow (`.github/workflows/release.yml`) producing Store `.msixupload` (dual-architecture `.msixbundle` + Native AOT `.appxsym` symbols), `SHA256SUMS.txt`, and SLSA build provenance attestation (#66).
+
+### Changed
+- Aligned `Package.appxmanifest` identity (`56889Shmuelie.DevTunnelUI`, Partner Center publisher GUID, `ProcessorArchitecture="neutral"`) and consolidated `devtunnelui-ssh.exe` and `devtunnelui-dsc.exe` App Execution Aliases under a single Microsoft Store-compliant `<Application>` element (with alias dispatch in `DevTunnelUi.Dsc.exe` forwarding SSH ProxyCommand invocations to `DevTunnelUi.Proxy.exe`) passing Windows App Certification Kit (WACK) (#67).
 
 ## [0.2.0] - 2026-12-22
 

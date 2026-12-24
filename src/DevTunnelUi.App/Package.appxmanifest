@@ -11,7 +11,7 @@
 
   <Identity Name="56889Shmuelie.DevTunnelUI"
             Publisher="CN=B6D01DFD-4799-4299-9BB8-DC2EB384E18C"
-            Version="0.2.0.0"
+            Version="1.0.0.0"
             ProcessorArchitecture="neutral" />
 
   <Properties>
