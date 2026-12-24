@@ -1,0 +1,13 @@
+What's new in DevTunnel UI 1.0.0
+
+Initial Microsoft Store release of DevTunnel UI — a native WinUI 3 + System Tray companion for Microsoft Dev Tunnels built directly on the official Microsoft.DevTunnels .NET SDK with Native AOT (x64 and ARM64) and zero telemetry.
+
+Highlights:
+- Native WinUI 3 + Mica dashboard with light, dark, and system themes, global tunnel search, resizable panes, and live Online/Offline status.
+- System tray companion with status-aware icons, hide-on-close, Quick Host, and Windows StartupTask integration.
+- Microsoft Entra ID (Windows Account Manager), GitHub device-code flow, and scoped JWT sign-in with optional devtunnel CLI DPAPI token cache sharing.
+- Full tunnel, port, access control (ACL), and scoped token management, plus concurrent in-process Host and Client sessions and startup auto-hosting for pinned tunnels.
+- Unified SSH workspace with elevation-free loopback user-mode sshd hosting, Windows OpenSSH Server diagnostics, ~/.ssh/config editing, and built-in devtunnelui-ssh.exe ProxyCommand support.
+- Native Microsoft DSC v3 configuration resources (devtunnelui-dsc.exe) for Settings, PinnedTunnels, and SshHostEntries.
+
+Full release notes: https://github.com/shmuelie/dev-tunnel-ui/releases/tag/v1.0.0
