@@ -30,6 +30,23 @@ public sealed partial class SshPage : Page, INotifyPropertyChanged
     public bool IsRemoteMode => selectedModeIndex == 1;
     public bool IsAnyBusy => ViewModel.IsBusy || HostViewModel.IsBusy;
 
+#if DEBUG
+    internal void SelectRemoteTabForScreenshot()
+    {
+        if (ModeSegmented is not null)
+        {
+            ModeSegmented.SelectedIndex = 1;
+        }
+
+        if (selectedModeIndex != 1)
+        {
+            selectedModeIndex = 1;
+            RaisePropertyChanged(nameof(IsHostMode));
+            RaisePropertyChanged(nameof(IsRemoteMode));
+        }
+    }
+#endif
+
     protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
