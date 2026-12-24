@@ -55,6 +55,25 @@ function Assert-StringRange {
 
 Assert-StringRange -Field 'appName' -Value $listing.appName -Min 1 -Max 200
 Assert-StringRange -Field 'publisherDisplayName' -Value $listing.publisherDisplayName -Min 1 -Max 200
+if ([string]$listing.storeId -notmatch '^[A-Z0-9]{12}$') {
+    throw "listing.json field 'storeId' must be a 12-character Partner Center Store ID (got '$($listing.storeId)')."
+}
+Assert-StringRange -Field 'packageIdentityName' -Value $listing.packageIdentityName -Min 1 -Max 50
+
+$sourceManifestPath = Join-Path $repoRoot 'src\DevTunnelUi.App\Package.appxmanifest'
+if (Test-Path -LiteralPath $sourceManifestPath -PathType Leaf) {
+    [xml]$manifestXml = Get-Content -LiteralPath $sourceManifestPath -Raw
+    $ns = New-Object System.Xml.XmlNamespaceManager($manifestXml.NameTable)
+    $ns.AddNamespace('m', 'http://schemas.microsoft.com/appx/manifest/foundation/windows10')
+    $idNode = $manifestXml.SelectSingleNode('/m:Package/m:Identity', $ns)
+    $pubNode = $manifestXml.SelectSingleNode('/m:Package/m:Properties/m:PublisherDisplayName', $ns)
+    if ($idNode -and $idNode.GetAttribute('Name').Trim() -ne $listing.packageIdentityName) {
+        throw "listing.json packageIdentityName '$($listing.packageIdentityName)' does not match Package.appxmanifest Identity Name '$($idNode.GetAttribute('Name').Trim())'."
+    }
+    if ($pubNode -and $pubNode.InnerText.Trim() -ne $listing.publisherDisplayName) {
+        throw "listing.json publisherDisplayName '$($listing.publisherDisplayName)' does not match Package.appxmanifest PublisherDisplayName '$($pubNode.InnerText.Trim())'."
+    }
+}
 Assert-StringRange -Field 'shortDescription' -Value $listing.shortDescription -Min 10 -Max 300
 Assert-StringRange -Field 'description' -Value $listing.description -Min 50 -Max 10000
 Assert-StringRange -Field 'copyrightAndTrademark' -Value $listing.copyrightAndTrademark -Min 1 -Max 200
@@ -92,6 +111,27 @@ foreach ($cap in @('runFullTrust', 'privateNetworkClientServer', 'internetClient
         throw "capability-justifications.md must document capability '$cap'."
     }
 }
+
+$assets = @($listing.assets)
+if ($assets.Count -lt 7) {
+    throw "listing.json 'assets' must include all 7 Partner Center artwork entries (found $($assets.Count))."
+}
+
+foreach ($asset in $assets) {
+    Assert-StringRange -Field "assets($($asset.path)).name" -Value $asset.name -Min 1 -Max 64
+    $absAsset = Join-Path $repoRoot ($asset.path -replace '/', '\')
+    if (-not (Test-Path -LiteralPath $absAsset -PathType Leaf)) {
+        throw "Store artwork file listed in listing.json not found: '$absAsset'."
+    }
+    $img = [System.Drawing.Image]::FromFile($absAsset)
+    try {
+        if ($img.Width -ne [int]$asset.width -or $img.Height -ne [int]$asset.height) {
+            throw "Store artwork '$($asset.path)' must be $($asset.width)x$($asset.height) (found $($img.Width)x$($img.Height))."
+        }
+    }
+    finally { $img.Dispose() }
+}
+Write-Host "[OK] $($assets.Count) Partner Center Store artwork file(s) validated" -ForegroundColor Green
 
 $screenshots = @($listing.screenshots)
 if ($screenshots.Count -lt 1 -or $screenshots.Count -gt 10) {

@@ -29,10 +29,11 @@ Generate and validate `store/release-notes/vX.Y.Z.txt` from `CHANGELOG.md`:
 .\packaging\Test-StoreListing.ps1 -Version X.Y.Z
 ```
 
-If you updated `assets/logo.svg`, regenerate all MSIX `.png` and `.ico` assets deterministically before building:
+If you updated `assets/logo.svg`, regenerate all MSIX `.png`/`.ico` assets and Partner Center listing artwork deterministically before building:
 
 ```powershell
 .\packaging\Update-AppIcons.ps1
+.\packaging\New-StoreAssets.ps1
 ```
 
 ## 3. Local Build, Package Verification & Clean-VM / WACK Validation
@@ -76,7 +77,7 @@ The tag-driven release workflow produces and attaches to the GitHub Release:
 2. Start a new submission (or update the draft submission):
    - **Packages:** Upload `DevTunnelUi_X.Y.Z.msixupload` (Microsoft Store signs the `.msixbundle` automatically during ingestion).
    - **Properties:** Confirm category (`Developer tools` → `Networking`) and age rating match `store/listing.json`.
-   - **Store listings (`en-US`):** Sync description, short description, features, search terms, screenshots (`store/screenshots/*.png`), and privacy policy URL (`https://shmuelie.github.io/dev-tunnel-ui/PRIVACY.html`) from `store/listing.json`.
+   - **Store listings (`en-US`):** Sync description, short description, features, search terms, Partner Center artwork (`store/assets/*.png`), screenshots (`store/screenshots/*.png`), and privacy policy URL (`https://shmuelie.github.io/dev-tunnel-ui/PRIVACY.html`) from `store/listing.json`.
    - **What's new in this version:** Paste `store/release-notes/vX.Y.Z.txt` verbatim.
    - **Submission options → Notes for certification:** Paste the capability justifications and tester notes from `store/capability-justifications.md` (`runFullTrust`, `privateNetworkClientServer`, `internetClient`).
 3. Verify the privacy policy URL is publicly accessible without authentication, then click **Submit to the Store**.

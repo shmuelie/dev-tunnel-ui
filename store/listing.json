@@ -1,6 +1,8 @@
 {
   "$schema": "./listing.schema.json",
   "schemaVersion": 1,
+  "storeId": "9NHFN4LMWL5M",
+  "packageIdentityName": "56889Shmuelie.DevTunnelUI",
   "appName": "DevTunnel UI",
   "publisherDisplayName": "Shmuelie",
   "language": "en-US",
@@ -43,6 +45,50 @@
     "privateNetworkClientServer": "Required to bind local loopback and private-network TCP listeners for Dev Tunnel client port forwarding (TunnelRelayTunnelClient) and to forward incoming authenticated Dev Tunnel host traffic (TunnelRelayTunnelHost) to local developer services running on localhost or the local machine.",
     "internetClient": "Required to authenticate directly with Microsoft Entra ID (login.microsoftonline.com) or GitHub (github.com) and to connect directly to the Microsoft Dev Tunnels management API (*.tunnels.api.visualstudio.com) and relay endpoints."
   },
+  "assets": [
+    {
+      "name": "Icon",
+      "path": "store/assets/Icon-300x300.png",
+      "width": 300,
+      "height": 300
+    },
+    {
+      "name": "StoreLogoSquare",
+      "path": "store/assets/StoreLogoSquare-1080x1080.png",
+      "width": 1080,
+      "height": 1080
+    },
+    {
+      "name": "StoreLogo9x16",
+      "path": "store/assets/StoreLogo9x16-1440x2160.png",
+      "width": 1440,
+      "height": 2160
+    },
+    {
+      "name": "PromotionalArt16x9",
+      "path": "store/assets/PromotionalArt16x9-1920x1080.png",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "name": "BoxArt",
+      "path": "store/assets/BoxArt-358x358.png",
+      "width": 358,
+      "height": 358
+    },
+    {
+      "name": "FeatureBanner",
+      "path": "store/assets/FeatureBanner-1000x800.png",
+      "width": 1000,
+      "height": 800
+    },
+    {
+      "name": "CompactBanner",
+      "path": "store/assets/CompactBanner-414x180.png",
+      "width": 414,
+      "height": 180
+    }
+  ],
   "screenshots": [
     {
       "path": "store/screenshots/01-tunnels.png",
