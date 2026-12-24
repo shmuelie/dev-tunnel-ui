@@ -25,7 +25,7 @@
     <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
     <DefaultLanguage>en-US</DefaultLanguage>
     <AppxPackageSigningEnabled>false</AppxPackageSigningEnabled>
-    <GenerateTemporaryStoreCertificate>false</GenerateTemporaryStoreCertificate>
+    <GenerateTemporaryStoreCertificate>True</GenerateTemporaryStoreCertificate>
     <GenerateAppInstallerFile>false</GenerateAppInstallerFile>
     <GenerateTestArtifacts>false</GenerateTestArtifacts>
     <AppxAutoIncrementPackageRevision>false</AppxAutoIncrementPackageRevision>
