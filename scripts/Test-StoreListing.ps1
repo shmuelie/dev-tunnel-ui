@@ -230,7 +230,7 @@ function Invoke-StoreListingValidation {
         throw "Store listing file not found at '$ListingFile'."
     }
 
-    $listing = Get-Content -LiteralPath $ListingFile -Raw | ConvertFrom-Json
+    $listing = [System.IO.File]::ReadAllText($ListingFile, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
 
     if ($listing.schemaVersion -ne 1) {
         Add-Failure "listing.json schemaVersion must be 1 (got '$($listing.schemaVersion)')."
@@ -429,7 +429,7 @@ function Invoke-StoreListingValidation {
             if (-not (Test-Path -LiteralPath $ppFull -PathType Leaf)) {
                 Add-Failure "Privacy policy file not found: $($props.privacyPolicyFile)"
             } else {
-                $ppText = Get-Content -LiteralPath $ppFull -Raw
+                $ppText = [System.IO.File]::ReadAllText($ppFull, [System.Text.Encoding]::UTF8)
                 if ([string]::IsNullOrWhiteSpace($ppText)) {
                     Add-Failure "Privacy policy file '$($props.privacyPolicyFile)' is empty."
                 }
@@ -445,7 +445,7 @@ function Invoke-StoreListingValidation {
     if (-not (Test-Path -LiteralPath $rootPrivacy -PathType Leaf)) {
         Add-Failure 'Public privacy policy page PRIVACY.md is missing.'
     } else {
-        $mdPrivacy = Get-Content -LiteralPath $rootPrivacy -Raw
+        $mdPrivacy = [System.IO.File]::ReadAllText($rootPrivacy, [System.Text.Encoding]::UTF8)
         if ([string]::IsNullOrWhiteSpace($mdPrivacy)) {
             Add-Failure 'Public privacy policy page PRIVACY.md is empty.'
         } elseif (-not [string]::IsNullOrWhiteSpace($ppText)) {
@@ -482,7 +482,7 @@ function Invoke-StoreListingValidation {
         if (-not $rnPath -or -not (Test-Path -LiteralPath $rnPath -PathType Leaf)) {
             Add-Failure "Store release notes file not found for version '$ExpectedVersion': $rnPath"
         } else {
-            $releaseNotesText = (Get-Content -LiteralPath $rnPath -Raw) -replace "`r", ''
+            $releaseNotesText = ([System.IO.File]::ReadAllText($rnPath, [System.Text.Encoding]::UTF8)) -replace "`r", ''
             $trimmedRn = $releaseNotesText.Trim()
             if ([string]::IsNullOrWhiteSpace($trimmedRn)) {
                 Add-Failure "Store release notes '$rnPath' are empty."
@@ -808,7 +808,8 @@ function Invoke-StoreListingValidation {
                         if ($vttInfo.Length -gt $maxVttBytes) {
                             Add-Failure "[$loc] Trailer captions '$($tr.closedCaptionsFile)' exceed 50 MB."
                         }
-                        $firstLine = (Get-Content -LiteralPath $vttPath -TotalCount 1)
+                        $vttLines = [System.IO.File]::ReadAllLines($vttPath, [System.Text.Encoding]::UTF8)
+                        $firstLine = if ($vttLines.Length -gt 0) { $vttLines[0] } else { '' }
                         if ($firstLine -notmatch '^WEBVTT(\s|$)') {
                             Add-Failure "[$loc] Trailer captions '$($tr.closedCaptionsFile)' must begin with WEBVTT header."
                         }

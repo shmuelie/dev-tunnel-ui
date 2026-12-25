@@ -278,7 +278,7 @@ function Read-BaselineState {
             $zip.Dispose()
         }
     } else {
-        $raw = Get-Content -LiteralPath $Path -Raw
+        $raw = [System.IO.File]::ReadAllText($Path, [System.Text.Encoding]::UTF8)
     }
 
     $state = $raw | ConvertFrom-Json
@@ -340,12 +340,12 @@ function Invoke-BuildStoreBundle {
     $packageVersion = "$TargetVersion.0"
 
     $listingPath = Join-Path $Root 'store\listing.json'
-    $listing = Get-Content -LiteralPath $listingPath -Raw | ConvertFrom-Json
+    $listing = [System.IO.File]::ReadAllText($listingPath, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
 
     $releaseNotes = ''
     $rnSource = if ($ExplicitReleaseNotesPath) { $ExplicitReleaseNotesPath } else { Join-Path $Root "store\release-notes\v$TargetVersion.txt" }
     if (Test-Path -LiteralPath $rnSource -PathType Leaf) {
-        $releaseNotes = ((Get-Content -LiteralPath $rnSource -Raw) -replace "`r", '').TrimEnd("`n")
+        $releaseNotes = (([System.IO.File]::ReadAllText($rnSource, [System.Text.Encoding]::UTF8)) -replace "`r", '').TrimEnd("`n")
     }
 
     if (-not $OutDir) {

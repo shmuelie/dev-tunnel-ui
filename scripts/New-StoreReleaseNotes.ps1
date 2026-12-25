@@ -364,7 +364,7 @@ if ($ValidateOnly) {
     if (-not (Test-Path -LiteralPath $targetPath -PathType Leaf)) {
         throw "Store release notes file not found: '$targetPath'."
     }
-    $existing = Get-Content -LiteralPath $targetPath -Raw
+    $existing = [System.IO.File]::ReadAllText($targetPath, [System.Text.Encoding]::UTF8)
     $len = Test-StoreReleaseNotesText -Text $existing -PathLabel $targetPath -Limit $StoreLimit
     Write-Host "[OK] $targetPath ($len / $StoreLimit characters)" -ForegroundColor Green
     return
@@ -374,7 +374,7 @@ if (-not (Test-Path -LiteralPath $ChangelogPath -PathType Leaf)) {
     throw "CHANGELOG.md not found at '$ChangelogPath'."
 }
 
-$lines = Get-Content -LiteralPath $ChangelogPath
+$lines = [System.IO.File]::ReadAllLines($ChangelogPath, [System.Text.Encoding]::UTF8)
 $text = ConvertFrom-ChangelogSectionToStoreNotes `
     -TargetVersion $cleanVersion `
     -ChangelogLines $lines `
