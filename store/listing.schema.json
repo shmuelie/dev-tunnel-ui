@@ -1,165 +1,198 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Microsoft Store Listing Metadata",
+  "$id": "urn:dev-tunnel-ui:store-listing",
+  "title": "DevTunnel UI Microsoft Store Partner Center Listing",
   "type": "object",
   "additionalProperties": false,
   "required": [
     "schemaVersion",
-    "storeId",
-    "packageIdentityName",
-    "appName",
-    "publisherDisplayName",
-    "language",
-    "category",
-    "subcategory",
-    "shortDescription",
-    "description",
-    "features",
-    "searchTerms",
-    "copyrightAndTrademark",
-    "privacyPolicyUrl",
-    "supportUrl",
-    "websiteUrl",
-    "ageRatingNotes",
-    "capabilityJustifications",
-    "assets",
-    "screenshots"
+    "product",
+    "properties",
+    "notesForCertification",
+    "listings"
   ],
   "properties": {
-    "schemaVersion": {
-      "type": "integer",
-      "const": 1
-    },
-    "storeId": {
-      "type": "string",
-      "pattern": "^[A-Z0-9]{12}$"
-    },
-    "packageIdentityName": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 50
-    },
-    "appName": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 200
-    },
-    "publisherDisplayName": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 200
-    },
-    "language": {
-      "type": "string",
-      "pattern": "^[a-z]{2}-[A-Z]{2}$"
-    },
-    "category": {
-      "type": "string",
-      "minLength": 1
-    },
-    "subcategory": {
-      "type": "string",
-      "minLength": 1
-    },
-    "shortDescription": {
-      "type": "string",
-      "minLength": 10,
-      "maxLength": 300
-    },
-    "description": {
-      "type": "string",
-      "minLength": 50,
-      "maxLength": 10000
-    },
-    "features": {
-      "type": "array",
-      "minLength": 1,
-      "minItems": 1,
-      "maxItems": 20,
-      "items": {
-        "type": "string",
-        "minLength": 1,
-        "maxLength": 200
-      }
-    },
-    "searchTerms": {
-      "type": "array",
-      "minItems": 1,
-      "maxItems": 7,
-      "items": {
-        "type": "string",
-        "minLength": 1,
-        "maxLength": 30
-      }
-    },
-    "copyrightAndTrademark": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 200
-    },
-    "privacyPolicyUrl": {
-      "type": "string",
-      "pattern": "^https://"
-    },
-    "supportUrl": {
-      "type": "string",
-      "pattern": "^https://"
-    },
-    "websiteUrl": {
-      "type": "string",
-      "pattern": "^https://"
-    },
-    "ageRatingNotes": {
+    "schemaVersion": { "const": 1 },
+    "product": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["iarcCategory", "hasUserGeneratedContent", "hasInAppPurchases", "hasAds", "summary"],
+      "required": [
+        "storeProductId",
+        "packageIdentityName",
+        "publisher",
+        "publisherDisplayName",
+        "phoneProductId",
+        "phonePublisherId",
+        "manifestDisplayName",
+        "targetDeviceFamily",
+        "minOsVersion",
+        "architectures"
+      ],
       "properties": {
-        "iarcCategory": { "type": "string", "minLength": 1 },
-        "hasUserGeneratedContent": { "type": "boolean" },
-        "hasInAppPurchases": { "type": "boolean" },
-        "hasAds": { "type": "boolean" },
-        "summary": { "type": "string", "minLength": 10 }
-      }
-    },
-    "capabilityJustifications": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["runFullTrust", "privateNetworkClientServer", "internetClient"],
-      "properties": {
-        "runFullTrust": { "type": "string", "minLength": 20 },
-        "privateNetworkClientServer": { "type": "string", "minLength": 20 },
-        "internetClient": { "type": "string", "minLength": 20 }
-      }
-    },
-    "assets": {
-      "type": "array",
-      "minItems": 7,
-      "maxItems": 20,
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["name", "path", "width", "height"],
-        "properties": {
-          "name": { "type": "string", "minLength": 1 },
-          "path": { "type": "string", "minLength": 1 },
-          "width": { "type": "integer", "minimum": 1 },
-          "height": { "type": "integer", "minimum": 1 }
+        "storeProductId": { "type": "string", "pattern": "^[A-Z0-9]{12}$" },
+        "packageIdentityName": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "publisher": { "type": "string", "minLength": 1 },
+        "publisherDisplayName": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "phoneProductId": { "type": "string", "minLength": 1 },
+        "phonePublisherId": { "type": "string", "minLength": 1 },
+        "manifestDisplayName": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "executionAlias": { "type": "string", "minLength": 1 },
+        "targetDeviceFamily": { "const": "Windows.Desktop" },
+        "minOsVersion": { "type": "string", "minLength": 1 },
+        "architectures": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "enum": ["x64", "ARM64"] }
         }
       }
     },
-    "screenshots": {
-      "type": "array",
-      "minItems": 1,
-      "maxItems": 10,
-      "items": {
+    "properties": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "applicationCategory",
+        "primaryCategory",
+        "subcategory",
+        "pricing",
+        "websiteUrl",
+        "supportUrl",
+        "privacyPolicyUrl",
+        "privacyPolicyFile",
+        "collectsPersonalInformation",
+        "capabilities",
+        "appExtensions"
+      ],
+      "properties": {
+        "applicationCategory": { "type": "string", "minLength": 1 },
+        "primaryCategory": { "type": "string", "minLength": 1 },
+        "subcategory": { "type": "string" },
+        "secondaryCategory": { "type": "string" },
+        "pricing": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["tier", "freeTrial"],
+          "properties": {
+            "tier": { "type": "string", "minLength": 1 },
+            "freeTrial": { "type": "boolean" }
+          }
+        },
+        "websiteUrl": { "type": "string", "format": "uri" },
+        "supportUrl": { "type": "string", "format": "uri" },
+        "privacyPolicyUrl": { "type": "string", "format": "uri" },
+        "privacyPolicyFile": { "type": "string", "minLength": 1 },
+        "collectsPersonalInformation": { "type": "boolean" },
+        "capabilities": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "appExtensions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["category", "value"],
+            "properties": {
+              "category": { "type": "string", "minLength": 1 },
+              "value": { "type": "string", "minLength": 1 }
+            }
+          }
+        }
+      }
+    },
+    "notesForCertification": { "type": "string", "minLength": 1 },
+    "listings": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["path", "caption", "width", "height"],
+        "required": [
+          "title",
+          "shortTitle",
+          "sortTitle",
+          "shortDescription",
+          "description",
+          "features",
+          "keywords",
+          "copyrightAndTrademarkInfo",
+          "licenseTerms",
+          "minimumHardware",
+          "recommendedHardware",
+          "images",
+          "trailers"
+        ],
         "properties": {
-          "path": { "type": "string", "minLength": 1 },
-          "caption": { "type": "string", "minLength": 5, "maxLength": 200 },
-          "width": { "type": "integer", "const": 1920 },
-          "height": { "type": "integer", "const": 1080 }
+          "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "shortTitle": { "type": "string", "maxLength": 50 },
+          "sortTitle": { "type": "string", "maxLength": 255 },
+          "voiceTitle": { "type": "string", "maxLength": 255 },
+          "shortDescription": { "type": "string", "maxLength": 1000 },
+          "description": { "type": "string", "minLength": 1, "maxLength": 10000 },
+          "features": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 20,
+            "items": { "type": "string", "minLength": 1, "maxLength": 200 }
+          },
+          "keywords": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 7,
+            "items": { "type": "string", "minLength": 1, "maxLength": 40 }
+          },
+          "copyrightAndTrademarkInfo": { "type": "string", "maxLength": 200 },
+          "licenseTerms": { "type": "string", "maxLength": 10000 },
+          "minimumHardware": {
+            "type": "array",
+            "maxItems": 11,
+            "items": { "type": "string", "minLength": 1, "maxLength": 200 }
+          },
+          "recommendedHardware": {
+            "type": "array",
+            "maxItems": 11,
+            "items": { "type": "string", "minLength": 1, "maxLength": 200 }
+          },
+          "images": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["file", "imageType", "description"],
+              "properties": {
+                "file": { "type": "string", "minLength": 1 },
+                "imageType": {
+                  "enum": [
+                    "Screenshot",
+                    "Icon",
+                    "StoreLogo9x16",
+                    "StoreLogoSquare",
+                    "PromotionalArt16x9",
+                    "SquareIcon358X358",
+                    "BackgroundImage1000X800",
+                    "PromotionalArtwork414X180"
+                  ]
+                },
+                "description": { "type": "string", "maxLength": 200 }
+              }
+            }
+          },
+          "trailers": {
+            "type": "array",
+            "maxItems": 15,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["title", "videoFile", "thumbnailFile", "thumbnailDescription"],
+              "properties": {
+                "title": { "type": "string", "minLength": 1, "maxLength": 255 },
+                "videoFile": { "type": "string", "minLength": 1 },
+                "thumbnailFile": { "type": "string", "minLength": 1 },
+                "thumbnailDescription": { "type": "string", "maxLength": 200 },
+                "closedCaptionsFile": { "type": "string" }
+              }
+            }
+          }
         }
       }
     }

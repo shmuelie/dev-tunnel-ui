@@ -1,124 +1,181 @@
 {
   "$schema": "./listing.schema.json",
   "schemaVersion": 1,
-  "storeId": "9NHFN4LMWL5M",
-  "packageIdentityName": "56889Shmuelie.DevTunnelUI",
-  "appName": "DevTunnel UI",
-  "publisherDisplayName": "Shmuelie",
-  "language": "en-US",
-  "category": "Developer tools",
-  "subcategory": "Networking",
-  "shortDescription": "Native WinUI 3 dashboard and system tray companion for Microsoft Dev Tunnels, built directly on the official .NET SDK with Native AOT and zero telemetry.",
-  "description": "DevTunnel UI is a native Windows 11 and Windows 10 desktop companion for Microsoft Dev Tunnels. Built with WinUI 3, Mica materials, and Native AOT directly on the official Microsoft.DevTunnels .NET SDK (Contracts, Management, Connections), DevTunnel UI lets you manage, host, and connect to Dev Tunnels without wrapping devtunnel.exe.\n\nManage tunnels and ports from a fast, keyboard-friendly dashboard or keep your active tunnels running quietly in the Windows system tray. Sign in with Microsoft Entra ID via Windows Account Manager (WAM), GitHub OAuth device flow, or a scoped tunnel JWT — with seamless DPAPI token cache interoperability with the devtunnel CLI (or isolated in Settings).\n\nExpose your Windows machine over a private, owner-only Dev Tunnel using elevation-free user-mode OpenSSH hosting or Windows OpenSSH Server diagnostics, connect to remote Dev Tunnel SSH hosts out of the box with the built-in devtunnelui-ssh.exe ProxyCommand helper, and manage outbound ~/.ssh/config Host blocks.\n\nDevTunnel UI also ships native Microsoft DSC v3 configuration support (devtunnelui-dsc.exe) for declarative settings, pinned auto-host tunnels, and managed SSH entries. Zero telemetry, zero analytics, and zero developer-operated backend servers.",
-  "features": [
-    "Native WinUI 3 + Mica dashboard with light, dark, and system themes and global tunnel search",
-    "System tray companion with live status indicators, hide-on-close, Quick Host, and Windows StartupTask integration",
-    "Built directly on the official Microsoft.DevTunnels .NET SDK with Native AOT (x64 and ARM64) and zero telemetry",
-    "Microsoft Entra ID (WAM), GitHub device-code flow, and direct scoped JWT sign-in with optional devtunnel CLI DPAPI cache sharing",
-    "Full tunnel CRUD: forwarded ports (HTTP/HTTPS/auto), access control rules (ACLs), scoped token minting, and pinned startup auto-hosting",
-    "Concurrent in-process Host and Client tunnel sessions with automatic reconnect and live port refresh",
-    "Unified SSH workspace with elevation-free user-mode sshd hosting, built-in devtunnelui-ssh.exe ProxyCommand, and ~/.ssh/config management",
-    "Declarative Microsoft DSC v3 resource host (devtunnelui-dsc.exe) for repeatable workstation setup"
-  ],
-  "searchTerms": [
-    "Dev Tunnels",
-    "devtunnel",
-    "port forwarding",
-    "SSH",
-    "localhost tunnel",
-    "WinUI",
-    "developer tools"
-  ],
-  "copyrightAndTrademark": "Copyright (c) Shmuelie. Licensed under the MIT License.",
-  "privacyPolicyUrl": "https://shmuelie.github.io/dev-tunnel-ui/PRIVACY.html",
-  "supportUrl": "https://github.com/shmuelie/dev-tunnel-ui/issues",
-  "websiteUrl": "https://shmuelie.github.io/dev-tunnel-ui/",
-  "ageRatingNotes": {
-    "iarcCategory": "Utility, Productivity, Communication, or Other",
-    "hasUserGeneratedContent": false,
-    "hasInAppPurchases": false,
-    "hasAds": false,
-    "summary": "Developer networking utility with no ads, no in-app purchases, no social media or user-generated content feeds, and no objectionable content. Expected rating: Everyone / PEGI 3."
+  "product": {
+    "storeProductId": "9NHFN4LMWL5M",
+    "packageIdentityName": "56889Shmuelie.DevTunnelUI",
+    "publisher": "CN=B6D01DFD-4799-4299-9BB8-DC2EB384E18C",
+    "publisherDisplayName": "Shmuelie",
+    "phoneProductId": "d1ad6473-462c-4ad6-a2ae-f006b3c9ca2b",
+    "phonePublisherId": "B6D01DFD-4799-4299-9BB8-DC2EB384E18C",
+    "manifestDisplayName": "DevTunnel UI",
+    "targetDeviceFamily": "Windows.Desktop",
+    "minOsVersion": "10.0.19041.0",
+    "architectures": [
+      "x64",
+      "ARM64"
+    ]
   },
-  "capabilityJustifications": {
-    "runFullTrust": "DevTunnel UI is a packaged Win32/WinUI 3 desktop developer utility (packagedClassicApp) that hosts in-process Microsoft Dev Tunnels relay sessions, integrates with Windows Account Manager (WAM) and DPAPI token caches interoperable with the official devtunnel CLI, exposes OpenSSH ProxyCommand (devtunnelui-ssh.exe) and Microsoft DSC v3 (devtunnelui-dsc.exe) App Execution Aliases, reads/writes user-initiated ~/.ssh/config entries, and optionally supervises a loopback-only user-mode OpenSSH sshd process inside a Windows Job Object.",
-    "privateNetworkClientServer": "Required to bind local loopback and private-network TCP listeners for Dev Tunnel client port forwarding (TunnelRelayTunnelClient) and to forward incoming authenticated Dev Tunnel host traffic (TunnelRelayTunnelHost) to local developer services running on localhost or the local machine.",
-    "internetClient": "Required to authenticate directly with Microsoft Entra ID (login.microsoftonline.com) or GitHub (github.com) and to connect directly to the Microsoft Dev Tunnels management API (*.tunnels.api.visualstudio.com) and relay endpoints."
+  "properties": {
+    "applicationCategory": "DeveloperTools_Networking",
+    "primaryCategory": "Developer tools",
+    "subcategory": "Networking",
+    "secondaryCategory": "Productivity",
+    "pricing": {
+      "tier": "Free",
+      "freeTrial": false
+    },
+    "websiteUrl": "https://shmuelie.github.io/dev-tunnel-ui/",
+    "supportUrl": "https://github.com/shmuelie/dev-tunnel-ui/issues",
+    "privacyPolicyUrl": "https://shmuelie.github.io/dev-tunnel-ui/PRIVACY.html",
+    "privacyPolicyFile": "store/privacy-policy.txt",
+    "collectsPersonalInformation": false,
+    "capabilities": [
+      "runFullTrust",
+      "internetClient",
+      "privateNetworkClientServer"
+    ],
+    "appExtensions": [
+      {
+        "category": "windows.startupTask",
+        "value": "DevTunnelUiStartup"
+      },
+      {
+        "category": "windows.appExecutionAlias",
+        "value": "devtunnelui-ssh.exe"
+      },
+      {
+        "category": "windows.appExecutionAlias",
+        "value": "devtunnelui-dsc.exe"
+      },
+      {
+        "category": "windows.toastNotificationActivation",
+        "value": "4b7d92e8-5f3c-4a1e-b86d-90c2e4f1a3d7"
+      },
+      {
+        "category": "windows.comServer",
+        "value": "4b7d92e8-5f3c-4a1e-b86d-90c2e4f1a3d7"
+      }
+    ]
   },
-  "assets": [
-    {
-      "name": "Icon",
-      "path": "store/assets/Icon-300x300.png",
-      "width": 300,
-      "height": 300
-    },
-    {
-      "name": "StoreLogoSquare",
-      "path": "store/assets/StoreLogoSquare-1080x1080.png",
-      "width": 1080,
-      "height": 1080
-    },
-    {
-      "name": "StoreLogo9x16",
-      "path": "store/assets/StoreLogo9x16-1440x2160.png",
-      "width": 1440,
-      "height": 2160
-    },
-    {
-      "name": "PromotionalArt16x9",
-      "path": "store/assets/PromotionalArt16x9-1920x1080.png",
-      "width": 1920,
-      "height": 1080
-    },
-    {
-      "name": "BoxArt",
-      "path": "store/assets/BoxArt-358x358.png",
-      "width": 358,
-      "height": 358
-    },
-    {
-      "name": "FeatureBanner",
-      "path": "store/assets/FeatureBanner-1000x800.png",
-      "width": 1000,
-      "height": 800
-    },
-    {
-      "name": "CompactBanner",
-      "path": "store/assets/CompactBanner-414x180.png",
-      "width": 414,
-      "height": 180
+  "notesForCertification": "DevTunnel UI is a native WinUI 3 (packagedClassicApp) Windows desktop companion for Microsoft Dev Tunnels built directly on the official Microsoft.DevTunnels .NET SDK with zero telemetry.\n\nCapability justifications:\n- runFullTrust: Interoperates with the devtunnel.exe DPAPI token cache (%USERPROFILE%\\AppData\\Local\\DevTunnels) when CLI cache sharing is enabled; exposes bundled Native AOT App Execution Aliases (devtunnelui-ssh.exe for OpenSSH ProxyCommand and devtunnelui-dsc.exe for Microsoft DSC v3); manages user-initiated OpenSSH files (%USERPROFILE%\\.ssh\\config and authorized_keys); optionally supervises a loopback-only (127.0.0.1) user-mode sshd.exe child process inside a Windows Job Object (JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE); and runs a Win32 system tray companion with an opt-in Windows StartupTask (disabled by default).\n- privateNetworkClientServer: Runs in-process TunnelRelayTunnelHost (forwarding authenticated incoming Dev Tunnel traffic to localhost services) and TunnelRelayTunnelClient (binding local loopback TCP listeners for remote Dev Tunnel ports).\n- internetClient: Connects directly from the user's device to Microsoft Entra ID (login.microsoftonline.com), GitHub (github.com / api.github.com, only if chosen), and Microsoft Dev Tunnels service endpoints (*.tunnels.api.visualstudio.com).\n\nHow to test:\n1. Launch DevTunnel UI from the Start menu.\n2. Open the Account page and sign in with any Microsoft account (WAM) or GitHub account (device-code flow), or paste a scoped Dev Tunnel access token. No developer-specific test account is required.\n3. Open the Tunnels page to list, create, configure ports/ACLs, or start Quick Host.\n4. Open Active Sessions to inspect live Host/Client sessions and stop them cleanly.\n5. Open Settings to verify theme switching, StartupTask toggle (disabled by default), and hide-to-tray behavior; right-click the system tray icon and select Exit to terminate cleanly.\n6. Privacy policy is hosted publicly without authentication at https://shmuelie.github.io/dev-tunnel-ui/PRIVACY.html.",
+  "listings": {
+    "en-US": {
+      "title": "DevTunnel UI",
+      "shortTitle": "DevTunnel UI",
+      "sortTitle": "DevTunnel UI",
+      "shortDescription": "Native WinUI 3 dashboard and system tray companion for Microsoft Dev Tunnels, built directly on the official .NET SDK with Native AOT and zero telemetry.",
+      "description": "DevTunnel UI is a native Windows 11 and Windows 10 desktop companion for Microsoft Dev Tunnels. Built with WinUI 3, Mica materials, and Native AOT directly on the official Microsoft.DevTunnels .NET SDK (Contracts, Management, Connections), DevTunnel UI lets you manage, host, and connect to Dev Tunnels without wrapping devtunnel.exe.\n\nManage tunnels and ports from a fast, keyboard-friendly dashboard or keep your active tunnels running quietly in the Windows system tray. Sign in with Microsoft Entra ID via Windows Account Manager (WAM), GitHub OAuth device flow, or a scoped tunnel JWT, with seamless DPAPI token cache interoperability with the devtunnel CLI (or isolated in Settings).\n\nExpose your Windows machine over a private, owner-only Dev Tunnel using elevation-free user-mode OpenSSH hosting or Windows OpenSSH Server diagnostics, connect to remote Dev Tunnel SSH hosts out of the box with the built-in devtunnelui-ssh.exe ProxyCommand helper, and manage outbound ~/.ssh/config Host blocks.\n\nDevTunnel UI also ships native Microsoft DSC v3 configuration support (devtunnelui-dsc.exe) for declarative settings, pinned auto-host tunnels, and managed SSH entries. Zero telemetry, zero analytics, and zero developer-operated backend servers.",
+      "features": [
+        "Native WinUI 3 and Mica dashboard with light, dark, and system themes and global tunnel search",
+        "System tray companion with live status indicators, hide-on-close, Quick Host, and Windows StartupTask integration",
+        "Built directly on the official Microsoft.DevTunnels .NET SDK with Native AOT (x64 and ARM64) and zero telemetry",
+        "Microsoft Entra ID (WAM), GitHub device-code flow, and direct scoped JWT sign-in with optional devtunnel CLI DPAPI cache sharing",
+        "Full tunnel CRUD: forwarded ports (HTTP/HTTPS/auto), access control rules (ACLs), scoped token minting, and pinned startup auto-hosting",
+        "Concurrent in-process Host and Client tunnel sessions with automatic reconnect and live port refresh",
+        "Unified SSH workspace with elevation-free user-mode sshd hosting, built-in devtunnelui-ssh.exe ProxyCommand, and ~/.ssh/config management",
+        "Declarative Microsoft DSC v3 resource host (devtunnelui-dsc.exe) for repeatable workstation setup"
+      ],
+      "keywords": [
+        "Dev Tunnels",
+        "devtunnel",
+        "port forwarding",
+        "SSH",
+        "localhost tunnel",
+        "WinUI",
+        "developer tools"
+      ],
+      "copyrightAndTrademarkInfo": "Copyright (c) Shmuelie. Licensed under the MIT License.",
+      "licenseTerms": "",
+      "minimumHardware": [
+        "Windows 10 version 2004 (build 19041) or later on x64 or ARM64",
+        "Internet connection for Microsoft Dev Tunnels management and relay services"
+      ],
+      "recommendedHardware": [
+        "Windows 11 on x64 or ARM64 for native Mica backdrop and modern tray styling",
+        "Windows OpenSSH Client or Server (inbox) for SSH workspace features"
+      ],
+      "images": [
+        {
+          "file": "store/assets/store-logo-300x300.png",
+          "imageType": "Icon",
+          "description": "DevTunnel UI 1:1 Store app tile icon"
+        },
+        {
+          "file": "store/assets/poster-art-1440x2160.png",
+          "imageType": "StoreLogo9x16",
+          "description": "DevTunnel UI 2:3 Store poster art"
+        },
+        {
+          "file": "store/assets/box-art-1080x1080.png",
+          "imageType": "StoreLogoSquare",
+          "description": "DevTunnel UI 1:1 Store box art"
+        },
+        {
+          "file": "store/assets/super-hero-1920x1080.png",
+          "imageType": "PromotionalArt16x9",
+          "description": "DevTunnel UI 16:9 Super hero art"
+        },
+        {
+          "file": "store/assets/square-icon-358x358.png",
+          "imageType": "SquareIcon358X358",
+          "description": "DevTunnel UI 358x358 square promotional icon"
+        },
+        {
+          "file": "store/assets/background-1000x800.png",
+          "imageType": "BackgroundImage1000X800",
+          "description": "DevTunnel UI 1000x800 background artwork"
+        },
+        {
+          "file": "store/assets/promotional-414x180.png",
+          "imageType": "PromotionalArtwork414X180",
+          "description": "DevTunnel UI 414x180 promotional banner"
+        },
+        {
+          "file": "store/screenshots/01-tunnels.png",
+          "imageType": "Screenshot",
+          "description": "Manage Dev Tunnels, forwarded HTTP/HTTPS ports, access control rules, pinned auto-host tunnels, and scoped tokens in a native WinUI 3 Mica dashboard."
+        },
+        {
+          "file": "store/screenshots/02-active-sessions.png",
+          "imageType": "Screenshot",
+          "description": "Run concurrent in-process Host and Client tunnel sessions with live status, Quick Host, automatic reconnect, and per-session event logs."
+        },
+        {
+          "file": "store/screenshots/03-ssh-host.png",
+          "imageType": "Screenshot",
+          "description": "Expose your Windows machine over a private Dev Tunnel with elevation-free loopback user-mode sshd hosting and synchronized OpenSSH client snippets."
+        },
+        {
+          "file": "store/screenshots/04-ssh-remote.png",
+          "imageType": "Screenshot",
+          "description": "Manage outbound ~/.ssh/config Host blocks backed by the built-in devtunnelui-ssh.exe ProxyCommand helper with live preview and terminal launch."
+        },
+        {
+          "file": "store/screenshots/05-account.png",
+          "imageType": "Screenshot",
+          "description": "Sign in via Microsoft Windows Account Manager (WAM), GitHub device-code flow, or scoped JWT with optional devtunnel.exe DPAPI token cache sharing."
+        },
+        {
+          "file": "store/screenshots/06-diagnostics.png",
+          "imageType": "Screenshot",
+          "description": "Inspect Dev Tunnels user quotas, available regional clusters, and live in-memory SDK trace logs with severity filtering."
+        },
+        {
+          "file": "store/screenshots/07-settings.png",
+          "imageType": "Screenshot",
+          "description": "Configure Mica light/dark/system themes, system tray hide-on-close, Windows StartupTask, auto-reconnect, and OpenSSH ProxyCommand integration."
+        }
+      ],
+      "trailers": [
+        {
+          "title": "DevTunnel UI - Native WinUI 3 Companion for Microsoft Dev Tunnels",
+          "videoFile": "store/trailers/01-devtunnel-ui-overview.mp4",
+          "thumbnailFile": "store/trailers/01-devtunnel-ui-overview-thumbnail.png",
+          "thumbnailDescription": "DevTunnel UI overview trailer highlighting the Tunnels dashboard, active Host/Client sessions, SSH workspace, and live SDK diagnostics.",
+          "closedCaptionsFile": "store/trailers/01-devtunnel-ui-overview.en-US.vtt"
+        }
+      ]
     }
-  ],
-  "screenshots": [
-    {
-      "path": "store/screenshots/01-tunnels.png",
-      "caption": "Manage Dev Tunnels, forwarded ports, access control rules, pinned auto-host tunnels, and scoped tokens in a native WinUI 3 Mica dashboard.",
-      "width": 1920,
-      "height": 1080
-    },
-    {
-      "path": "store/screenshots/02-active-sessions.png",
-      "caption": "Run concurrent in-process Host and Client tunnel sessions with live status, Quick Host, automatic reconnect, and per-session event logs.",
-      "width": 1920,
-      "height": 1080
-    },
-    {
-      "path": "store/screenshots/03-ssh-workspace.png",
-      "caption": "Host SSH over a private Dev Tunnel with elevation-free user-mode sshd and manage outbound ~/.ssh/config entries with devtunnelui-ssh.exe.",
-      "width": 1920,
-      "height": 1080
-    },
-    {
-      "path": "store/screenshots/04-account-settings.png",
-      "caption": "Sign in via Windows Account Manager (WAM), GitHub device flow, or scoped JWT with optional devtunnel.exe DPAPI token cache sharing.",
-      "width": 1920,
-      "height": 1080
-    },
-    {
-      "path": "store/screenshots/05-system-tray.png",
-      "caption": "Keep tunnels running quietly in the Windows system tray with live status icons, pinned Quick Host shortcuts, and one-click URL copy.",
-      "width": 1920,
-      "height": 1080
-    }
-  ]
+  }
 }

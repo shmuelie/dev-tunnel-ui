@@ -48,6 +48,13 @@ public partial class App : Application
         builder.Services.AddSingleton<TrayIconController>();
         builder.Services.AddSingleton<MainWindow>();
 
+#if DEBUG
+        if (DemoScreenshotHarness.TryGetOutputDirectory() is not null)
+        {
+            DemoScreenshotHarness.ConfigureDemoServices(builder.Services);
+        }
+#endif
+
         host = builder.Build();
         Services = host.Services;
 
@@ -55,6 +62,18 @@ public partial class App : Application
         {
             Services.GetRequiredService<TraceSourceRingBuffer>()
                 .Log(TraceEventType.Critical, "App", $"Unhandled UI exception: {e.Exception}");
+#if DEBUG
+            string? captureOut = DemoScreenshotHarness.TryGetOutputDirectory();
+            if (!string.IsNullOrWhiteSpace(captureOut))
+            {
+                try
+                {
+                    Directory.CreateDirectory(captureOut);
+                    File.WriteAllText(Path.Combine(captureOut, "capture-error.log"), e.Exception.ToString());
+                }
+                catch { }
+            }
+#endif
         };
     }
 
@@ -156,6 +175,25 @@ public partial class App : Application
 
         mainWindow = Services.GetRequiredService<MainWindow>();
         Services.GetRequiredService<WinUiDialogService>().AttachWindow(mainWindow);
+
+#if DEBUG
+        string? screenshotDir = DemoScreenshotHarness.TryGetOutputDirectory();
+        if (!string.IsNullOrWhiteSpace(screenshotDir))
+        {
+            mainWindow.Activate();
+            try
+            {
+                await DemoScreenshotHarness.RunCaptureSequenceAsync(mainWindow, Services, screenshotDir);
+            }
+            finally
+            {
+                await QuitApplicationAsync();
+            }
+
+            return;
+        }
+#endif
+
         trayController = Services.GetRequiredService<TrayIconController>();
         trayController.Initialize(uiDispatcher, ShowDashboard, () => _ = QuitApplicationAsync());
 

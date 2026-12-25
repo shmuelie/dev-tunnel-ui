@@ -68,6 +68,23 @@ public sealed partial class MainWindow : Window
 
     public XamlRoot? RootXamlRoot => Content?.XamlRoot;
 
+#if DEBUG
+    internal nint GetNativeHandleForScreenshot() => windowHandle;
+
+    internal void PrepareForExactScreenshotCapture(int width, int height)
+    {
+        DemoScreenshotHarness.AdjustWindowToExactVisibleSize(windowHandle, appWindow, width, height);
+    }
+
+    internal void SelectSshRemoteTabForScreenshot()
+    {
+        if (ContentFrame.Content is SshPage sshPage)
+        {
+            sshPage.SelectRemoteTabForScreenshot();
+        }
+    }
+#endif
+
     public void HideToTray()
     {
         _ = SaveWindowBoundsAsync();

@@ -1,0 +1,22 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:04.200
+DevTunnel UI: a native WinUI 3 dashboard and system tray companion for Microsoft Dev Tunnels.
+
+00:00:04.200 --> 00:00:08.200
+Manage tunnels, forwarded HTTP and HTTPS ports, access control rules, and scoped tokens in one view.
+
+00:00:08.200 --> 00:00:12.200
+Run concurrent in-process Host and Client tunnel sessions with automatic reconnect and live event logs.
+
+00:00:12.200 --> 00:00:16.200
+Expose your Windows machine over a private Dev Tunnel with elevation-free loopback user-mode sshd hosting.
+
+00:00:16.200 --> 00:00:20.200
+Manage outbound OpenSSH Host entries backed by the built-in devtunnelui-ssh.exe ProxyCommand helper.
+
+00:00:20.200 --> 00:00:24.200
+Inspect Dev Tunnels user quotas, regional clusters, and live in-memory SDK trace logs.
+
+00:00:24.200 --> 00:00:28.500
+Self-contained Native AOT for Windows x64 and ARM64 with zero telemetry.

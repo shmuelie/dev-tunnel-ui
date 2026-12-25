@@ -14,7 +14,12 @@ public static class Program
     {
         ComWrappersSupport.InitializeComWrappers();
 
+#if DEBUG
+        bool skipRedirection = Services.DemoScreenshotHarness.TryGetOutputDirectory(args) is not null;
+        if (skipRedirection || !DecideRedirection())
+#else
         if (!DecideRedirection())
+#endif
         {
             Application.Start(_ =>
             {

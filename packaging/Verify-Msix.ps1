@@ -104,6 +104,8 @@ function Get-ExpectedSourceMetadata {
     [xml]$manifestXml = Get-Content -LiteralPath $manifestPath -Raw
     $ns = New-Object System.Xml.XmlNamespaceManager($manifestXml.NameTable)
     $ns.AddNamespace('m', 'http://schemas.microsoft.com/appx/manifest/foundation/windows10')
+    $ns.AddNamespace('mp', 'http://schemas.microsoft.com/appx/2014/phone/manifest')
+    $ns.AddNamespace('uap17', 'http://schemas.microsoft.com/appx/manifest/uap/windows10/17')
     $idNode = $manifestXml.SelectSingleNode('/m:Package/m:Identity', $ns)
     if (-not $idNode) {
         throw "Could not read <Identity> from '$manifestPath'."
@@ -116,8 +118,27 @@ function Get-ExpectedSourceMetadata {
 
     $sourceName = $idNode.GetAttribute('Name').Trim()
     $sourcePublisher = $idNode.GetAttribute('Publisher').Trim()
-    if ($sourcePublisher -notmatch '^CN=[0-9A-Fa-f]{8}-([0-9A-Fa-f]{4}-){3}[0-9A-Fa-f]{12}$') {
+    if ($sourcePublisher -notmatch '^CN=([0-9A-Fa-f]{8}-([0-9A-Fa-f]{4}-){3}[0-9A-Fa-f]{12})$') {
         throw "Source Package.appxmanifest Publisher '$sourcePublisher' must be a Partner Center GUID CN (CN=XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX) without placeholder or unsigned OID suffixes."
+    }
+    $publisherGuid = $Matches[1]
+
+    $phoneNode = $manifestXml.SelectSingleNode('/m:Package/mp:PhoneIdentity', $ns)
+    if (-not $phoneNode) {
+        throw "Source Package.appxmanifest is missing <mp:PhoneIdentity>."
+    }
+    $sourcePhoneProductId = $phoneNode.GetAttribute('PhoneProductId').Trim()
+    $sourcePhonePublisherId = $phoneNode.GetAttribute('PhonePublisherId').Trim()
+    if ($sourcePhoneProductId -notmatch '^[0-9A-Fa-f]{8}-([0-9A-Fa-f]{4}-){3}[0-9A-Fa-f]{12}$' -or $sourcePhoneProductId -eq '00000000-0000-0000-0000-000000000000') {
+        throw "Source Package.appxmanifest PhoneProductId '$sourcePhoneProductId' must be a non-zero GUID."
+    }
+    if (-not $sourcePhonePublisherId.Equals($publisherGuid, [System.StringComparison]::OrdinalIgnoreCase)) {
+        throw "Source Package.appxmanifest PhonePublisherId '$sourcePhonePublisherId' must match Identity Publisher GUID '$publisherGuid'."
+    }
+
+    $updateWhileInUseNode = $manifestXml.SelectSingleNode('/m:Package/m:Properties/uap17:UpdateWhileInUse', $ns)
+    if (-not $updateWhileInUseNode -or $updateWhileInUseNode.InnerText.Trim() -ne 'defer') {
+        throw "Source Package.appxmanifest must declare <uap17:UpdateWhileInUse>defer</uap17:UpdateWhileInUse> under <Properties>."
     }
 
     $pubDisplayNode = $manifestXml.SelectSingleNode('/m:Package/m:Properties/m:PublisherDisplayName', $ns)
@@ -127,6 +148,8 @@ function Get-ExpectedSourceMetadata {
         Name                 = $sourceName
         Publisher            = $sourcePublisher
         PublisherDisplayName = $sourcePublisherDisplayName
+        PhoneProductId       = $sourcePhoneProductId
+        PhonePublisherId     = $sourcePhonePublisherId
         PropsVersion         = $propsVersion
         FourPart             = $expectedFourPart
         SourceVersion        = $sourceVersion
@@ -310,8 +333,10 @@ if ($MsixPath) {
         $pkgManifest = Read-ZipEntryXml -Entry $manifestEntry
         $ns = New-Object System.Xml.XmlNamespaceManager($pkgManifest.NameTable)
         $ns.AddNamespace('m', 'http://schemas.microsoft.com/appx/manifest/foundation/windows10')
+        $ns.AddNamespace('mp', 'http://schemas.microsoft.com/appx/2014/phone/manifest')
         $ns.AddNamespace('uap', 'http://schemas.microsoft.com/appx/manifest/uap/windows10')
         $ns.AddNamespace('uap5', 'http://schemas.microsoft.com/appx/manifest/uap/windows10/5')
+        $ns.AddNamespace('uap17', 'http://schemas.microsoft.com/appx/manifest/uap/windows10/17')
 
         $identity = $pkgManifest.SelectSingleNode('/m:Package/m:Identity', $ns)
         if (-not $identity) {
@@ -346,7 +371,21 @@ if ($MsixPath) {
         if ($ExpectedArchitecture -and $pkgArch -ne $ExpectedArchitecture.ToLowerInvariant()) {
             throw "Expected ProcessorArchitecture '$ExpectedArchitecture', found '$pkgArch' in '$resolvedMsix'."
         }
-        Write-Host "  [OK] Identity: $pkgName v$pkgVersion ($pkgArch, Publisher=$pkgPublisher)" -ForegroundColor Green
+        $pkgPhone = $pkgManifest.SelectSingleNode('/m:Package/mp:PhoneIdentity', $ns)
+        if (-not $pkgPhone) {
+            throw "Packaged AppxManifest.xml in '$resolvedMsix' is missing <mp:PhoneIdentity>."
+        }
+        if (-not $pkgPhone.GetAttribute('PhoneProductId').Trim().Equals($expectedMeta.PhoneProductId, [System.StringComparison]::OrdinalIgnoreCase)) {
+            throw "Packaged PhoneProductId '$($pkgPhone.GetAttribute('PhoneProductId').Trim())' does not match source manifest '$($expectedMeta.PhoneProductId)'."
+        }
+        if (-not $pkgPhone.GetAttribute('PhonePublisherId').Trim().Equals($expectedMeta.PhonePublisherId, [System.StringComparison]::OrdinalIgnoreCase)) {
+            throw "Packaged PhonePublisherId '$($pkgPhone.GetAttribute('PhonePublisherId').Trim())' does not match source manifest '$($expectedMeta.PhonePublisherId)'."
+        }
+        $pkgUpdateWhileInUse = $pkgManifest.SelectSingleNode('/m:Package/m:Properties/uap17:UpdateWhileInUse', $ns)
+        if (-not $pkgUpdateWhileInUse -or $pkgUpdateWhileInUse.InnerText.Trim() -ne 'defer') {
+            throw "Packaged AppxManifest.xml in '$resolvedMsix' must declare <uap17:UpdateWhileInUse>defer</uap17:UpdateWhileInUse>."
+        }
+        Write-Host "  [OK] Identity: $pkgName v$pkgVersion ($pkgArch, Publisher=$pkgPublisher, UpdateWhileInUse=defer)" -ForegroundColor Green
 
         # 2. Confirm self-contained (zero framework PackageDependency)
         $pkgDeps = @($pkgManifest.SelectNodes('/m:Package/m:Dependencies/m:PackageDependency', $ns))
