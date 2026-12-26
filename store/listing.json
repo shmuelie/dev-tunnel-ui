@@ -64,12 +64,12 @@
       "title": "DevTunnel UI",
       "shortTitle": "DevTunnel UI",
       "sortTitle": "DevTunnel UI",
-      "shortDescription": "Native WinUI 3 dashboard and system tray companion for Microsoft Dev Tunnels, built directly on the official .NET SDK with Native AOT and zero telemetry.",
-      "description": "DevTunnel UI is a native Windows 11 and Windows 10 desktop companion for Microsoft Dev Tunnels. Built with WinUI 3, Mica materials, and Native AOT directly on the official Microsoft.DevTunnels .NET SDK (Contracts, Management, Connections), DevTunnel UI lets you manage, host, and connect to Dev Tunnels without wrapping devtunnel.exe.\n\nManage tunnels and ports from a fast, keyboard-friendly dashboard or keep your active tunnels running quietly in the Windows system tray. Sign in with Microsoft Entra ID via Windows Account Manager (WAM), GitHub OAuth device flow, or a scoped tunnel JWT, with seamless DPAPI token cache interoperability with the devtunnel CLI (or isolated in Settings).\n\nExpose your Windows machine over a private, owner-only Dev Tunnel using elevation-free user-mode OpenSSH hosting or Windows OpenSSH Server diagnostics, connect to remote Dev Tunnel SSH hosts out of the box with the built-in devtunnelui-ssh.exe ProxyCommand helper, and manage outbound ~/.ssh/config Host blocks.\n\nDevTunnel UI also ships native Microsoft DSC v3 configuration support (devtunnelui-dsc.exe) for declarative settings, pinned auto-host tunnels, and managed SSH entries. Zero telemetry, zero analytics, and zero developer-operated backend servers.",
+      "shortDescription": "Windows dashboard and system tray companion for Microsoft Dev Tunnels with fast startup, no CLI wrapper required, and zero telemetry.",
+      "description": "DevTunnel UI is a fast Windows 11 and Windows 10 desktop companion for Microsoft Dev Tunnels. With a native Windows 11 look and feel and low memory footprint, DevTunnel UI lets you manage, host, and connect to Dev Tunnels directly without wrapping devtunnel.exe.\n\nManage tunnels and ports from a responsive, keyboard-friendly dashboard or keep your active tunnels running quietly in the Windows system tray. Sign in with Microsoft Entra ID via Windows Account Manager (WAM), GitHub OAuth device flow, or a scoped tunnel JWT, with seamless DPAPI token cache interoperability with the devtunnel CLI (or isolated in Settings).\n\nExpose your Windows machine over a private, owner-only Dev Tunnel using elevation-free user-mode OpenSSH hosting or Windows OpenSSH Server diagnostics, connect to remote Dev Tunnel SSH hosts out of the box with the built-in devtunnelui-ssh.exe ProxyCommand helper, and manage outbound ~/.ssh/config Host blocks.\n\nDevTunnel UI also ships built-in Microsoft DSC v3 configuration support (devtunnelui-dsc.exe) for declarative settings, pinned auto-host tunnels, and managed SSH entries. Zero telemetry, zero analytics, and zero developer-operated backend servers.",
       "features": [
-        "Native WinUI 3 and Mica dashboard with light, dark, and system themes and global tunnel search",
+        "Native Windows 11 look and feel with light, dark, and system themes and global tunnel search",
         "System tray companion with live status indicators, hide-on-close, Quick Host, and Windows StartupTask integration",
-        "Built directly on the official Microsoft.DevTunnels .NET SDK with Native AOT (x64 and ARM64) and zero telemetry",
+        "Fast startup with a low memory footprint, direct connection to Microsoft Dev Tunnels without wrapping devtunnel.exe, and zero telemetry",
         "Microsoft Entra ID (WAM), GitHub device-code flow, and direct scoped JWT sign-in with optional devtunnel CLI DPAPI cache sharing",
         "Full tunnel CRUD: forwarded ports (HTTP/HTTPS/auto), access control rules (ACLs), scoped token minting, and pinned startup auto-hosting",
         "Concurrent in-process Host and Client tunnel sessions with automatic reconnect and live port refresh",
@@ -82,7 +82,6 @@
         "port forwarding",
         "SSH",
         "localhost tunnel",
-        "WinUI",
         "developer tools"
       ],
       "copyrightAndTrademarkInfo": "Copyright (c) Shmuelie. Licensed under the MIT License.",
@@ -134,7 +133,7 @@
         {
           "file": "store/screenshots/01-tunnels.png",
           "imageType": "Screenshot",
-          "description": "Manage Dev Tunnels, forwarded HTTP/HTTPS ports, access control rules, pinned auto-host tunnels, and scoped tokens in a native WinUI 3 Mica dashboard."
+          "description": "Manage Dev Tunnels, forwarded HTTP/HTTPS ports, access control rules, pinned auto-host tunnels, and scoped tokens in a fast, keyboard-friendly Windows dashboard."
         },
         {
           "file": "store/screenshots/02-active-sessions.png",
@@ -159,20 +158,20 @@
         {
           "file": "store/screenshots/06-diagnostics.png",
           "imageType": "Screenshot",
-          "description": "Inspect Dev Tunnels user quotas, available regional clusters, and live in-memory SDK trace logs with severity filtering."
+          "description": "Inspect Dev Tunnels user quotas, available regional clusters, and live in-memory diagnostic logs with severity filtering."
         },
         {
           "file": "store/screenshots/07-settings.png",
           "imageType": "Screenshot",
-          "description": "Configure Mica light/dark/system themes, system tray hide-on-close, Windows StartupTask, auto-reconnect, and OpenSSH ProxyCommand integration."
+          "description": "Configure light, dark, and system themes, system tray hide-on-close, Windows StartupTask, auto-reconnect, and OpenSSH ProxyCommand integration."
         }
       ],
       "trailers": [
         {
-          "title": "DevTunnel UI - Native WinUI 3 Companion for Microsoft Dev Tunnels",
+          "title": "DevTunnel UI - Windows Companion for Microsoft Dev Tunnels",
           "videoFile": "store/trailers/01-devtunnel-ui-overview.mp4",
           "thumbnailFile": "store/trailers/01-devtunnel-ui-overview-thumbnail.png",
-          "thumbnailDescription": "DevTunnel UI overview trailer highlighting the Tunnels dashboard, active Host/Client sessions, SSH workspace, and live SDK diagnostics.",
+          "thumbnailDescription": "DevTunnel UI overview trailer highlighting the Tunnels dashboard, active Host/Client sessions, SSH workspace, and live diagnostics.",
           "closedCaptionsFile": "store/trailers/01-devtunnel-ui-overview.en-US.vtt"
         }
       ]

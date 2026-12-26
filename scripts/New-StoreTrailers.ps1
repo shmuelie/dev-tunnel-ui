@@ -202,8 +202,8 @@ try {
     $superHero = Join-Path $assetsDir 'super-hero-1920x1080.png'
     $intro = Join-Path $tempDir 'intro.png'
     $outro = Join-Path $tempDir 'outro.png'
-    New-CardImage -OutputPath $intro -BackgroundImage $superHero -Badge 'NATIVE WINUI 3 + SYSTEM TRAY' -Heading 'DevTunnel UI' -Subtitle 'Manage, host, and connect to Microsoft Dev Tunnels natively'
-    New-CardImage -OutputPath $outro -BackgroundImage $superHero -Badge 'NATIVE AOT | X64 & ARM64 | ZERO TELEMETRY' -Heading 'DevTunnel UI' -Subtitle 'Built directly on the official Microsoft.DevTunnels .NET SDK'
+    New-CardImage -OutputPath $intro -BackgroundImage $superHero -Badge 'WINDOWS DASHBOARD + SYSTEM TRAY' -Heading 'DevTunnel UI' -Subtitle 'Manage, host, and connect to Microsoft Dev Tunnels directly'
+    New-CardImage -OutputPath $outro -BackgroundImage $superHero -Badge 'FAST STARTUP | X64 & ARM64 | ZERO TELEMETRY' -Heading 'DevTunnel UI' -Subtitle 'Connects directly to Microsoft Dev Tunnels with no CLI wrapper'
 
     # Overview trailer: 7 slides * 4.5s - 6 * 0.5s = 28.5s
     $slides = @(
@@ -219,13 +219,13 @@ try {
     Build-TrailerMp4 -SlidePaths $slides -SlideSeconds 4.5 -FadeSeconds 0.5 -OutputMp4 $mp4Path
 
     $thumbPath = Join-Path $trailersDir '01-devtunnel-ui-overview-thumbnail.png'
-    New-CardImage -OutputPath $thumbPath -BackgroundImage (Join-Path $screenshotsDir '01-tunnels.png') -Badge 'OVERVIEW TRAILER' -Heading 'DevTunnel UI' -Subtitle 'Native WinUI 3 dashboard, tray host, SSH workspace, and DSC v3'
+    New-CardImage -OutputPath $thumbPath -BackgroundImage (Join-Path $screenshotsDir '01-tunnels.png') -Badge 'OVERVIEW TRAILER' -Heading 'DevTunnel UI' -Subtitle 'Windows dashboard, tray host, SSH workspace, and DSC v3'
 
     $vttContent = @"
 WEBVTT
 
 00:00:00.000 --> 00:00:04.200
-DevTunnel UI: a native WinUI 3 dashboard and system tray companion for Microsoft Dev Tunnels.
+DevTunnel UI: a fast Windows dashboard and system tray companion for Microsoft Dev Tunnels.
 
 00:00:04.200 --> 00:00:08.200
 Manage tunnels, forwarded HTTP and HTTPS ports, access control rules, and scoped tokens in one view.
@@ -240,10 +240,10 @@ Expose your Windows machine over a private Dev Tunnel with elevation-free loopba
 Manage outbound OpenSSH Host entries backed by the built-in devtunnelui-ssh.exe ProxyCommand helper.
 
 00:00:20.200 --> 00:00:24.200
-Inspect Dev Tunnels user quotas, regional clusters, and live in-memory SDK trace logs.
+Inspect Dev Tunnels user quotas, regional clusters, and live in-memory diagnostic logs.
 
 00:00:24.200 --> 00:00:28.500
-Self-contained Native AOT for Windows x64 and ARM64 with zero telemetry.
+Fast startup with no extra runtimes required, for Windows x64 and ARM64, with zero telemetry.
 "@
     $vttPath = Join-Path $trailersDir '01-devtunnel-ui-overview.en-US.vtt'
     [System.IO.File]::WriteAllText($vttPath, ($vttContent -replace "`r", '') + "`n", (New-Object System.Text.UTF8Encoding($false)))
