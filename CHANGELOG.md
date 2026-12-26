@@ -5,17 +5,18 @@ All notable changes to DevTunnel UI will be documented in this file.
 ## [Unreleased]
 
 ### Changed
-- Aligned Microsoft Store listing metadata (`store/listing.json`, closed Draft 2020-12 `store/listing.schema.json`), canonical kebab-case Partner Center artwork (`scripts/New-StoreAssets.ps1 -Scope All|Store|Msix`), authentic live-captured `1920×1080` WinUI 3 screenshots (`scripts/New-StoreScreenshots.ps1`), Partner Center-compliant overview MP4 trailer/thumbnail/WebVTT captions (`scripts/New-StoreTrailers.ps1`), cross-PowerShell release-notes/validator/delta-bundle scripts (`scripts/New-StoreReleaseNotes.ps1`, `scripts/Test-StoreListing.ps1`, `scripts/Build-StoreSubmissionBundle.ps1`), direct Partner Center Submission API automation (`scripts/Ci/Submit-MicrosoftStore.mjs`), and `Package.appxmanifest` (`mp:PhoneIdentity` + `uap17:UpdateWhileInUse=defer`) with the `shmuelie-microsoft-store` standard (#69).
+- Aligned Microsoft Store listing metadata (`store/listing.json`, closed Draft 2020-12 `store/listing.schema.json`), canonical kebab-case Partner Center artwork (`scripts/New-StoreAssets.ps1 -Scope All|Store|Msix`), authentic live-captured `1920×1080` WinUI 3 screenshots (`scripts/New-StoreScreenshots.ps1`), Partner Center-compliant overview MP4 trailer/thumbnail/WebVTT captions (`scripts/New-StoreTrailers.ps1`), cross-PowerShell release-notes/validator/delta-bundle scripts (`scripts/New-StoreReleaseNotes.ps1`, `scripts/Test-StoreListing.ps1`, `scripts/Build-StoreSubmissionBundle.ps1`), direct Partner Center Submission API automation (`scripts/Ci/Submit-MicrosoftStore.mjs`), and `Package.appxmanifest` (`mp:PhoneIdentity` + `uap17:UpdateWhileInUse=defer`) with the `shmuelie-microsoft-store` standard (#69). <!-- internal -->
+- Removed internal implementation jargon (`WinUI 3`, `Native AOT`, `.NET SDK`, `self-contained`) and raw URLs from shopper-facing Microsoft Store copy, trailer assets, and release notes, and enforced hard-error jargon and URL validation in `scripts/Test-StoreListing.ps1` (#71). <!-- internal -->
 
 ## [1.0.0] - 2026-12-23
 
 ### Added
-- Initial Microsoft Store release (`x64` and `arm64` self-contained Native AOT MSIX bundle) built directly on the official `Microsoft.DevTunnels` .NET SDK with zero telemetry.
-- Reproducible Partner Center Store listing artwork generator (`packaging/New-StoreAssets.ps1`), 7-size text-free artwork set under `store/assets/`, Store ID (`9NHFN4LMWL5M`) and package identity parity checks in `store/listing.json` / `packaging/Test-StoreListing.ps1`, and Partner Center identity + single-`<Application>` guards in `packaging/Verify-Msix.ps1` (#67).
-- Tag-driven release workflow (`.github/workflows/release.yml`) producing Store `.msixupload` (dual-architecture `.msixbundle` + Native AOT `.appxsym` symbols), `SHA256SUMS.txt`, and SLSA build provenance attestation (#66).
+- Initial Microsoft Store release for Windows x64 and ARM64 with direct Microsoft Dev Tunnels integration, fast startup, and zero telemetry.
+- Reproducible Partner Center Store listing artwork generator (`packaging/New-StoreAssets.ps1`), 7-size text-free artwork set under `store/assets/`, Store ID (`9NHFN4LMWL5M`) and package identity parity checks in `store/listing.json` / `packaging/Test-StoreListing.ps1`, and Partner Center identity + single-`<Application>` guards in `packaging/Verify-Msix.ps1` (#67). <!-- internal -->
+- Tag-driven release workflow (`.github/workflows/release.yml`) producing Store `.msixupload` (dual-architecture `.msixbundle` + Native AOT `.appxsym` symbols), `SHA256SUMS.txt`, and SLSA build provenance attestation (#66). <!-- internal -->
 
 ### Changed
-- Aligned `Package.appxmanifest` identity (`56889Shmuelie.DevTunnelUI`, Partner Center publisher GUID, `ProcessorArchitecture="neutral"`) and consolidated `devtunnelui-ssh.exe` and `devtunnelui-dsc.exe` App Execution Aliases under a single Microsoft Store-compliant `<Application>` element (with alias dispatch in `DevTunnelUi.Dsc.exe` forwarding SSH ProxyCommand invocations to `DevTunnelUi.Proxy.exe`) passing Windows App Certification Kit (WACK) (#67).
+- Aligned `Package.appxmanifest` identity (`56889Shmuelie.DevTunnelUI`, Partner Center publisher GUID, `ProcessorArchitecture="neutral"`) and consolidated `devtunnelui-ssh.exe` and `devtunnelui-dsc.exe` App Execution Aliases under a single Microsoft Store-compliant `<Application>` element (with alias dispatch in `DevTunnelUi.Dsc.exe` forwarding SSH ProxyCommand invocations to `DevTunnelUi.Proxy.exe`) passing Windows App Certification Kit (WACK) (#67). <!-- internal -->
 
 ## [0.2.0] - 2026-12-22
 

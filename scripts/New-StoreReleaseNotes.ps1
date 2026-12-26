@@ -106,6 +106,9 @@ function Test-StoreReleaseNotesText {
         $normalized -match '\*\*[^*]+\*\*') {
         throw "Store release notes '$PathLabel' appear to contain Markdown syntax; Microsoft Store requires plain text."
     }
+    if ($normalized -match '(?i)(https?://|\bwww\.)') {
+        throw "Store release notes '$PathLabel' must not contain raw URLs (Partner Center does not linkify release notes)."
+    }
     return $normalized.Length
 }
 
@@ -321,6 +324,16 @@ if ($SelfTest) {
             $threw = $true
         }
         if (-not $threw) { throw 'Expected Markdown validation rejection.' }
+    }
+
+    Invoke-NoteCase 'Rejects raw URLs during validation' {
+        $threw = $false
+        try {
+            [void](Test-StoreReleaseNotesText -Text "DevTunnel UI 1.2.3`n`nSee https://example.com/releases" -PathLabel 'fixture.txt')
+        } catch {
+            $threw = $true
+        }
+        if (-not $threw) { throw 'Expected raw URL validation rejection.' }
     }
 
     Invoke-NoteCase 'Rejects release notes exceeding 1500 characters' {
