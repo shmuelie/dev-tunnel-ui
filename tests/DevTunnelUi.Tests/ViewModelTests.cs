@@ -50,6 +50,24 @@ public sealed class ViewModelTests
 
         await sessions.StartHostingAsync(fakeMgmt.Tunnels[0]);
         Assert.Equal("Hosting 1 tunnel(s)", vm.SessionBadgeText);
+
+        // Custom host copy (e.g., TUI without system tray) overrides idle badge text.
+        using MainWindowViewModel tuiVm = new(
+            auth,
+            sessions,
+            new ImmediateUiDispatcher(),
+            messenger,
+            appInfo: new CustomHostAppInfoProvider());
+        await sessions.StopHostingAsync("t1", "usw2");
+        Assert.Equal("Idle", tuiVm.SessionBadgeText);
+    }
+
+    private sealed class CustomHostAppInfoProvider : IAppInfoProvider
+    {
+        public string AppVersion => "1.0.0";
+        public string? ThirdPartyNoticesFilePath => null;
+        public string AboutDescription => "Cross-platform Terminal UI companion.";
+        public string IdleSessionBadgeText => "Idle";
     }
 
     [Fact]

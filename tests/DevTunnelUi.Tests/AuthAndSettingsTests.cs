@@ -25,8 +25,186 @@ public sealed class AuthAndSettingsTests
 
         string sharedDir = resolver.GetCacheDirectory(shareCliTokenCache: true);
         string isolatedDir = resolver.GetCacheDirectory(shareCliTokenCache: false);
-        Assert.EndsWith(Path.Combine("AppData", "Local", "DevTunnels"), sharedDir, StringComparison.OrdinalIgnoreCase);
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.EndsWith(Path.Combine("AppData", "Local", "DevTunnels"), sharedDir, StringComparison.OrdinalIgnoreCase);
+        }
+        else
+        {
+            Assert.EndsWith("DevTunnels", sharedDir, StringComparison.OrdinalIgnoreCase);
+        }
+
         Assert.EndsWith(Path.Combine("DevTunnelUi", "tokens"), isolatedDir, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void TokenCachePathResolver_ResolvesPlatformPathsForWindowsMacOsAndLinux()
+    {
+        // Windows
+        TokenCachePathResolver win = new(
+            customRootDirectory: null,
+            System.Runtime.InteropServices.OSPlatform.Windows,
+            _ => null,
+            folder => folder == Environment.SpecialFolder.UserProfile ? @"C:\Users\dev" : @"C:\Users\dev\AppData\Local");
+        Assert.Equal(Path.Combine(@"C:\Users\dev", "AppData", "Local", "DevTunnels"), win.GetCacheDirectory(true));
+        Assert.Equal(Path.Combine(@"C:\Users\dev\AppData\Local", "DevTunnelUi", "tokens"), win.GetCacheDirectory(false));
+        Assert.EndsWith(".dpapi", win.GetGitHubTokenFilePath(DevTunnelEnvironment.Production), StringComparison.Ordinal);
+
+        // macOS
+        TokenCachePathResolver mac = new(
+            customRootDirectory: null,
+            System.Runtime.InteropServices.OSPlatform.OSX,
+            name => name == "HOME" ? "/Users/dev" : null,
+            _ => "/Users/dev");
+        Assert.Equal(Path.Combine("/Users/dev", "Library", "Application Support", "DevTunnels"), mac.GetCacheDirectory(true));
+        Assert.Equal(Path.Combine("/Users/dev", "Library", "Application Support", "DevTunnelUi", "tokens"), mac.GetCacheDirectory(false));
+        Assert.EndsWith(".token", mac.GetGitHubTokenFilePath(DevTunnelEnvironment.Production), StringComparison.Ordinal);
+
+        // Linux with explicit XDG_DATA_HOME
+        TokenCachePathResolver linuxXdg = new(
+            customRootDirectory: null,
+            System.Runtime.InteropServices.OSPlatform.Linux,
+            name => name switch
+            {
+                "XDG_DATA_HOME" => "/var/data/xdg",
+                "HOME" => "/home/dev",
+                _ => null,
+            },
+            _ => "/home/dev");
+        Assert.Equal(Path.Combine("/var/data/xdg", "DevTunnels"), linuxXdg.GetCacheDirectory(true));
+        Assert.Equal(Path.Combine("/var/data/xdg", "DevTunnelUi", "tokens"), linuxXdg.GetCacheDirectory(false));
+
+        // Linux default (~/.local/share)
+        TokenCachePathResolver linuxDefault = new(
+            customRootDirectory: null,
+            System.Runtime.InteropServices.OSPlatform.Linux,
+            name => name == "HOME" ? "/home/dev" : null,
+            _ => "/home/dev");
+        Assert.Equal(Path.Combine("/home/dev", ".local", "share", "DevTunnels"), linuxDefault.GetCacheDirectory(true));
+        Assert.Equal(Path.Combine("/home/dev", ".local", "share", "DevTunnelUi", "tokens"), linuxDefault.GetCacheDirectory(false));
+        Assert.EndsWith(".token", linuxDefault.GetGitHubTokenFilePath(DevTunnelEnvironment.Staging), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void HeadlessEnvironmentDetector_DetectsSshAndDisplaylessLinux()
+    {
+        // Local desktops
+        Assert.False(HeadlessEnvironmentDetector.IsHeadlessOrSshSession(_ => null, System.Runtime.InteropServices.OSPlatform.Windows));
+        Assert.False(HeadlessEnvironmentDetector.IsHeadlessOrSshSession(_ => null, System.Runtime.InteropServices.OSPlatform.OSX));
+        Assert.False(HeadlessEnvironmentDetector.IsHeadlessOrSshSession(
+            k => k == "DISPLAY" ? ":0" : null,
+            System.Runtime.InteropServices.OSPlatform.Linux));
+        Assert.False(HeadlessEnvironmentDetector.IsHeadlessOrSshSession(
+            k => k == "WAYLAND_DISPLAY" ? "wayland-0" : null,
+            System.Runtime.InteropServices.OSPlatform.Linux));
+
+        // Headless Linux without DISPLAY/WAYLAND_DISPLAY
+        Assert.True(HeadlessEnvironmentDetector.IsHeadlessOrSshSession(_ => null, System.Runtime.InteropServices.OSPlatform.Linux));
+
+        // SSH session on any OS
+        Assert.True(HeadlessEnvironmentDetector.IsHeadlessOrSshSession(
+            k => k == "SSH_CONNECTION" ? "1.2.3.4 12345 5.6.7.8 22" : null,
+            System.Runtime.InteropServices.OSPlatform.Windows));
+        Assert.True(HeadlessEnvironmentDetector.IsHeadlessOrSshSession(
+            k => k == "SSH_TTY" ? "/dev/pts/0" : null,
+            System.Runtime.InteropServices.OSPlatform.OSX));
+    }
+
+    [Fact]
+    public void PlatformTokenSecretStore_FailsClosedOnHeadlessLinuxAndSupportsOptInAndKeyring()
+    {
+        string tempDir = Path.Combine(Path.GetTempPath(), $"devtunnelui-secret-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempDir);
+        string tokenPath = Path.Combine(tempDir, "devtunnelui-github-prod.token");
+        byte[] secret = "gho_secret_payload"u8.ToArray();
+
+        try
+        {
+            // 1. Keyring available: uses OS store and does not write plaintext to disk.
+            FakeKeyringBackend keyring = new(isAvailable: true);
+            PlatformTokenSecretStore keyringStore = new(System.Runtime.InteropServices.OSPlatform.Linux, keyring);
+            keyringStore.Write(tokenPath, secret, allowPlaintextFallback: false);
+            Assert.Equal(TokenPersistenceMode.ProtectedOsStore, keyringStore.PersistenceMode);
+            Assert.Null(keyringStore.StatusNotice);
+            Assert.False(File.Exists(tokenPath));
+            Assert.Equal(secret, keyringStore.TryRead(tokenPath, allowPlaintextFallback: false));
+            keyringStore.Delete(tokenPath);
+            Assert.Null(keyringStore.TryRead(tokenPath, allowPlaintextFallback: false));
+
+            // 2. Headless Linux (no keyring), fail-closed default: in-memory only, no file on disk.
+            PlatformTokenSecretStore headlessStore = new(System.Runtime.InteropServices.OSPlatform.Linux, new FakeKeyringBackend(isAvailable: false));
+            headlessStore.Write(tokenPath, secret, allowPlaintextFallback: false);
+            Assert.Equal(TokenPersistenceMode.InMemoryOnly, headlessStore.PersistenceMode);
+            Assert.NotNull(headlessStore.StatusNotice);
+            Assert.False(File.Exists(tokenPath));
+            Assert.Equal(secret, headlessStore.TryRead(tokenPath, allowPlaintextFallback: false));
+
+            // Fresh instance without opt-in sees nothing.
+            PlatformTokenSecretStore freshHeadless = new(System.Runtime.InteropServices.OSPlatform.Linux, new FakeKeyringBackend(isAvailable: false));
+            Assert.Null(freshHeadless.TryRead(tokenPath, allowPlaintextFallback: false));
+
+            // 3. Headless Linux explicit opt-in: writes file (0600 on Unix) and persists across instances.
+            headlessStore.Write(tokenPath, secret, allowPlaintextFallback: true);
+            Assert.Equal(TokenPersistenceMode.PlaintextFileOptIn, headlessStore.PersistenceMode);
+            Assert.True(File.Exists(tokenPath));
+            if (!OperatingSystem.IsWindows())
+            {
+                Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(tokenPath));
+            }
+
+            // Fresh instance ignores plaintext file unless opt-in is enabled.
+            Assert.Null(freshHeadless.TryRead(tokenPath, allowPlaintextFallback: false));
+            Assert.Equal(secret, freshHeadless.TryRead(tokenPath, allowPlaintextFallback: true));
+
+            headlessStore.Delete(tokenPath);
+            Assert.False(File.Exists(tokenPath));
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task DevTunnelAuthService_HeadlessSession_PrefersDeviceCodeWithoutBrowserLaunch()
+    {
+        string tempDir = Path.Combine(Path.GetTempPath(), $"devtunnelui-headless-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            TraceSourceRingBuffer trace = new();
+            DevTunnelAuthService auth = new(
+                new NullWindowHandleProvider(),
+                new TokenCachePathResolver(tempDir),
+                trace,
+                isHeadlessSession: () => true);
+
+            // When headless and deviceCodeCallback is null, skips WAM/browser and goes directly to device-code validation.
+            InvalidOperationException ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                auth.SignInMicrosoftAsync(deviceCodeCallback: null, preferDeviceCode: false));
+            Assert.Contains("Device code sign-in requires a callback handler", ex.Message);
+        }
+        finally
+        {
+            Directory.Delete(tempDir, recursive: true);
+        }
+    }
+
+    private sealed class FakeKeyringBackend(bool isAvailable) : IOsKeyringBackend
+    {
+        private readonly Dictionary<string, byte[]> items = new(StringComparer.Ordinal);
+        public bool IsAvailable { get; } = isAvailable;
+        public byte[]? TryRead(string key) => items.TryGetValue(key, out byte[]? val) ? val : null;
+        public bool TryWrite(string key, byte[] plaintext)
+        {
+            if (!IsAvailable) return false;
+            items[key] = [.. plaintext];
+            return true;
+        }
+        public void Delete(string key) => items.Remove(key);
     }
 
     [Fact]

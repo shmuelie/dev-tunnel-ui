@@ -22,6 +22,7 @@ public sealed record AppSettings
     public DevTunnelEnvironment Environment { get; set; } = DevTunnelEnvironment.Production;
     public AppThemePreference Theme { get; set; } = AppThemePreference.System;
     public bool ShareCliTokenCache { get; set; } = true;
+    public bool AllowPlaintextTokenCache { get; set; }
     public bool StartWithWindows { get; set; }
     public bool StartMinimizedToTray { get; set; }
     public bool MinimizeToTrayOnClose { get; set; } = true;

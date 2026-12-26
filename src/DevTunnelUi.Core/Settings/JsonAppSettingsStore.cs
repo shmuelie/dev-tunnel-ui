@@ -64,21 +64,13 @@ public sealed class JsonAppSettingsStore : IAppSettingsStore
         await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            string? directory = Path.GetDirectoryName(FilePath);
-            if (!string.IsNullOrWhiteSpace(directory))
-            {
-                Directory.CreateDirectory(directory);
-            }
-
-            string tempPath = $"{FilePath}.{Guid.NewGuid():N}.tmp";
-            await using (FileStream stream = File.Create(tempPath))
-            {
-                await JsonSerializer
-                    .SerializeAsync(stream, settings, AppSettingsJsonContext.Default.AppSettings, cancellationToken)
-                    .ConfigureAwait(false);
-            }
-
-            File.Move(tempPath, FilePath, overwrite: true);
+            byte[] payload = JsonSerializer.SerializeToUtf8Bytes(settings, AppSettingsJsonContext.Default.AppSettings);
+            await SecureFileIO.WriteAllBytesAtomicAsync(
+                FilePath,
+                payload,
+                restrictPermissions: true,
+                restrictNewDirectoryPermissions: true,
+                cancellationToken: cancellationToken).ConfigureAwait(false);
             Current = settings;
         }
         finally

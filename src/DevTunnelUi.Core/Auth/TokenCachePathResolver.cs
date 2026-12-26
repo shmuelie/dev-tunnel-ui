@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using DevTunnelUi.Core.Models;
 
 namespace DevTunnelUi.Core.Auth;
@@ -5,15 +6,35 @@ namespace DevTunnelUi.Core.Auth;
 public sealed class TokenCachePathResolver
 {
     private readonly string? customRootDirectory;
+    private readonly OSPlatform platform;
+    private readonly Func<string, string?> getEnvironmentVariable;
+    private readonly Func<Environment.SpecialFolder, string> getFolderPath;
 
     public TokenCachePathResolver(string? customRootDirectory = null)
+        : this(
+            customRootDirectory,
+            HeadlessEnvironmentDetector.GetCurrentPlatform(),
+            Environment.GetEnvironmentVariable,
+            Environment.GetFolderPath)
+    {
+    }
+
+    internal TokenCachePathResolver(
+        string? customRootDirectory,
+        OSPlatform platform,
+        Func<string, string?> getEnvironmentVariable,
+        Func<Environment.SpecialFolder, string> getFolderPath)
     {
         this.customRootDirectory = customRootDirectory;
+        this.platform = platform;
+        this.getEnvironmentVariable = getEnvironmentVariable;
+        this.getFolderPath = getFolderPath;
     }
 
     /// <summary>
-    /// Resolves the directory containing token cache files. When sharing with devtunnel.exe CLI,
+    /// Resolves the directory containing token cache files. When sharing with devtunnel CLI on Windows,
     /// derives the path from UserProfile so MSIX AppData virtualization does not isolate writes.
+    /// On macOS and Linux, uses standard Application Support / XDG data directories.
     /// </summary>
     public string GetCacheDirectory(bool shareCliTokenCache)
     {
@@ -22,27 +43,35 @@ public sealed class TokenCachePathResolver
             return customRootDirectory;
         }
 
-        if (shareCliTokenCache)
+        if (platform == OSPlatform.Windows)
         {
-            string userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-            if (!string.IsNullOrWhiteSpace(userProfile))
+            if (shareCliTokenCache)
             {
-                return Path.Combine(userProfile, "AppData", "Local", "DevTunnels");
+                string userProfile = getFolderPath(Environment.SpecialFolder.UserProfile);
+                if (!string.IsNullOrWhiteSpace(userProfile))
+                {
+                    return Path.Combine(userProfile, "AppData", "Local", "DevTunnels");
+                }
+
+                return Path.Combine(
+                    getFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "DevTunnels");
             }
 
             return Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "DevTunnels");
+                getFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "DevTunnelUi",
+                "tokens");
         }
 
-        return Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "DevTunnelUi",
-            "tokens");
+        string unixDataRoot = GetUnixDataRoot();
+        return shareCliTokenCache
+            ? Path.Combine(unixDataRoot, "DevTunnels")
+            : Path.Combine(unixDataRoot, "DevTunnelUi", "tokens");
     }
 
     /// <summary>
-    /// Returns the exact MSAL DPAPI cache filename compatible with devtunnel.exe.
+    /// Returns the exact MSAL cache filename compatible with devtunnel CLI.
     /// </summary>
     public string GetMsalCacheFileName(DevTunnelEnvironment environment, string providerName)
     {
@@ -61,6 +90,45 @@ public sealed class TokenCachePathResolver
     public string GetGitHubTokenFilePath(DevTunnelEnvironment environment)
     {
         string dir = GetCacheDirectory(shareCliTokenCache: false);
-        return Path.Combine(dir, $"devtunnelui-github-{environment.ToCliName()}.dpapi");
+        string extension = platform == OSPlatform.Windows ? "dpapi" : "token";
+        return Path.Combine(dir, $"devtunnelui-github-{environment.ToCliName()}.{extension}");
+    }
+
+    private string GetUnixDataRoot()
+    {
+        if (platform == OSPlatform.OSX)
+        {
+            string? home = getEnvironmentVariable("HOME");
+            if (string.IsNullOrWhiteSpace(home))
+            {
+                home = getFolderPath(Environment.SpecialFolder.UserProfile);
+            }
+
+            if (!string.IsNullOrWhiteSpace(home))
+            {
+                return Path.Combine(home, "Library", "Application Support");
+            }
+        }
+        else
+        {
+            string? xdgDataHome = getEnvironmentVariable("XDG_DATA_HOME");
+            if (!string.IsNullOrWhiteSpace(xdgDataHome))
+            {
+                return xdgDataHome.Trim();
+            }
+
+            string? home = getEnvironmentVariable("HOME");
+            if (string.IsNullOrWhiteSpace(home))
+            {
+                home = getFolderPath(Environment.SpecialFolder.UserProfile);
+            }
+
+            if (!string.IsNullOrWhiteSpace(home))
+            {
+                return Path.Combine(home, ".local", "share");
+            }
+        }
+
+        return getFolderPath(Environment.SpecialFolder.LocalApplicationData);
     }
 }

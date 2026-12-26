@@ -50,18 +50,29 @@ public sealed class DtsshService : IDtsshService
     private readonly Func<string?> getPathEnvironment;
     private readonly Func<string?> getAppBaseDirectory;
     private readonly Func<string?> getWindowsAppsDirectory;
+    private readonly string? bundledCommandToken;
+    private readonly string? bundledResolvedPath;
+    private readonly bool includeWindowsExeNames;
 
     public DtsshService()
+        : this(bundledCommandToken: null, bundledResolvedPath: null)
+    {
+    }
+
+    public DtsshService(string? bundledCommandToken, string? bundledResolvedPath = null)
         : this(
             File.Exists,
             () => Environment.GetEnvironmentVariable("PATH"),
             () => AppContext.BaseDirectory,
-            GetDefaultWindowsAppsDirectory)
+            GetDefaultWindowsAppsDirectory,
+            bundledCommandToken,
+            bundledResolvedPath,
+            includeWindowsExeNames: OperatingSystem.IsWindows())
     {
     }
 
     public DtsshService(Func<string, bool> fileExists, Func<string?> getPathEnvironment)
-        : this(fileExists, getPathEnvironment, () => null, () => null)
+        : this(fileExists, getPathEnvironment, () => null, () => null, null, null, includeWindowsExeNames: true)
     {
     }
 
@@ -69,16 +80,27 @@ public sealed class DtsshService : IDtsshService
         Func<string, bool> fileExists,
         Func<string?> getPathEnvironment,
         Func<string?> getAppBaseDirectory,
-        Func<string?> getWindowsAppsDirectory)
+        Func<string?> getWindowsAppsDirectory,
+        string? bundledCommandToken = null,
+        string? bundledResolvedPath = null,
+        bool includeWindowsExeNames = true)
     {
         this.fileExists = fileExists;
         this.getPathEnvironment = getPathEnvironment;
         this.getAppBaseDirectory = getAppBaseDirectory;
         this.getWindowsAppsDirectory = getWindowsAppsDirectory;
+        this.bundledCommandToken = string.IsNullOrWhiteSpace(bundledCommandToken) ? null : bundledCommandToken.Trim();
+        this.bundledResolvedPath = string.IsNullOrWhiteSpace(bundledResolvedPath) ? null : bundledResolvedPath.Trim();
+        this.includeWindowsExeNames = includeWindowsExeNames;
     }
 
     private static string? GetDefaultWindowsAppsDirectory()
     {
+        if (!OperatingSystem.IsWindows())
+        {
+            return null;
+        }
+
         string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         return string.IsNullOrWhiteSpace(localAppData)
             ? null
@@ -119,7 +141,7 @@ public sealed class DtsshService : IDtsshService
         string? pathEnv = getPathEnvironment();
         if (!string.IsNullOrWhiteSpace(pathEnv))
         {
-            string[] candidateNames = ["dtssh.exe", "dtssh"];
+            string[] candidateNames = includeWindowsExeNames ? ["dtssh.exe", "dtssh"] : ["dtssh"];
             foreach (string rawEntry in pathEnv.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             {
                 string dir = rawEntry.Trim('"');
@@ -163,6 +185,18 @@ public sealed class DtsshService : IDtsshService
 
     private bool TryDetectBundled(out DtsshDetectionResult? result)
     {
+        // Built-in host command token (e.g., cross-platform TUI `devtunnel-ui ssh-proxy`).
+        if (!string.IsNullOrWhiteSpace(bundledCommandToken))
+        {
+            result = new DtsshDetectionResult(
+                true,
+                bundledResolvedPath ?? bundledCommandToken,
+                $"Built-in ProxyCommand active ({bundledCommandToken})",
+                DtsshSourceKind.Bundled,
+                bundledCommandToken);
+            return true;
+        }
+
         // Prefer the MSIX AppExecutionAlias (devtunnelui-ssh.exe) because its name survives package version updates.
         string? aliasPath = FindFileInDirOrPath(BundledAliasName, getWindowsAppsDirectory(), getPathEnvironment());
         if (!string.IsNullOrWhiteSpace(aliasPath))

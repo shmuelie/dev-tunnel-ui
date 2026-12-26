@@ -8,6 +8,8 @@ public interface IDevTunnelAuthService
     AccountInfo CurrentAccount { get; }
     DevTunnelEnvironment CurrentEnvironment { get; }
     bool ShareCliTokenCache { get; }
+    bool AllowPlaintextTokenCache => false;
+    string? TokenCacheStatusNotice => null;
 
     event EventHandler<AccountInfo>? AccountChanged;
 
@@ -29,5 +31,5 @@ public interface IDevTunnelAuthService
 
     Task SignOutAsync(CancellationToken cancellationToken = default);
 
-    void Configure(DevTunnelEnvironment environment, bool shareCliTokenCache);
+    void Configure(DevTunnelEnvironment environment, bool shareCliTokenCache, bool allowPlaintextTokenCache = false);
 }

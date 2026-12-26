@@ -1,9 +1,10 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
 using System.Security.AccessControl;
 using System.Security.Principal;
-using System.Text;
 using DevTunnelUi.Core.Diagnostics;
+using DevTunnelUi.Core.Settings;
 
 namespace DevTunnelUi.Core.Ssh;
 
@@ -39,6 +40,7 @@ public interface IUserModeSshProcessRunner
 
 public interface IUserModeSshServerManager : IAsyncDisposable
 {
+    bool IsSupported => true;
     UserModeSshStatus CurrentStatus { get; }
     event EventHandler? StatusChanged;
 
@@ -62,6 +64,7 @@ public sealed class UserModeSshServerManager : IUserModeSshServerManager
     private readonly string workDirectory;
     private readonly string defaultAuthorizedKeysPath;
     private readonly TimeSpan startupGraceDelay;
+    private readonly bool isSupported;
 
     private readonly SemaphoreSlim gate = new(1, 1);
     private readonly object logSync = new();
@@ -77,12 +80,13 @@ public sealed class UserModeSshServerManager : IUserModeSshServerManager
     public UserModeSshServerManager(TraceSourceRingBuffer traceBuffer)
         : this(
             traceBuffer,
-            new WindowsUserModeSshProcessRunner(),
+            CreateDefaultRunner(),
             UserSshdConfigGenerator.IsLoopbackPortAvailable,
             UserSshdConfigGenerator.PickAvailableLoopbackPort,
             UserSshdConfigGenerator.GetDefaultWorkDirectory(),
             UserSshdConfigGenerator.GetDefaultAuthorizedKeysPath(),
-            TimeSpan.FromMilliseconds(350))
+            TimeSpan.FromMilliseconds(350),
+            isSupported: OperatingSystem.IsWindows())
     {
     }
 
@@ -93,7 +97,8 @@ public sealed class UserModeSshServerManager : IUserModeSshServerManager
         Func<ushort, ushort> pickPort,
         string workDirectory,
         string defaultAuthorizedKeysPath,
-        TimeSpan startupGraceDelay)
+        TimeSpan startupGraceDelay,
+        bool isSupported = true)
     {
         this.traceBuffer = traceBuffer;
         this.runner = runner;
@@ -102,9 +107,17 @@ public sealed class UserModeSshServerManager : IUserModeSshServerManager
         this.workDirectory = workDirectory;
         this.defaultAuthorizedKeysPath = defaultAuthorizedKeysPath;
         this.startupGraceDelay = startupGraceDelay;
+        this.isSupported = isSupported;
         activeConfigPath = Path.Combine(workDirectory, "sshd_config");
         activeAuthorizedKeysPath = defaultAuthorizedKeysPath;
     }
+
+    private static IUserModeSshProcessRunner CreateDefaultRunner() =>
+        OperatingSystem.IsWindows()
+            ? new WindowsUserModeSshProcessRunner()
+            : UnsupportedPlatformUserModeSshProcessRunner.Instance;
+
+    public bool IsSupported => isSupported;
 
     public event EventHandler? StatusChanged;
 
@@ -137,6 +150,13 @@ public sealed class UserModeSshServerManager : IUserModeSshServerManager
         string? authorizedKeysPath = null,
         CancellationToken cancellationToken = default)
     {
+        if (!isSupported)
+        {
+            const string unsupported = "User-mode sshd management is only supported on Windows.";
+            SetError(unsupported);
+            throw new PlatformNotSupportedException(unsupported);
+        }
+
         await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
@@ -207,11 +227,12 @@ public sealed class UserModeSshServerManager : IUserModeSshServerManager
                 AuthorizedKeysPath: effectiveAuthKeys,
                 PidFilePath: pidFilePath));
 
-            await File.WriteAllTextAsync(
+            await SecureFileIO.WriteAllTextAtomicAsync(
                 configPath,
                 configContent,
-                new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
-                cancellationToken).ConfigureAwait(false);
+                restrictPermissions: true,
+                restrictNewDirectoryPermissions: true,
+                cancellationToken: cancellationToken).ConfigureAwait(false);
 
             lock (logSync)
             {
@@ -352,6 +373,26 @@ public sealed class UserModeSshServerManager : IUserModeSshServerManager
     private void RaiseStatusChanged() => StatusChanged?.Invoke(this, EventArgs.Empty);
 }
 
+internal sealed class UnsupportedPlatformUserModeSshProcessRunner : IUserModeSshProcessRunner
+{
+    public static UnsupportedPlatformUserModeSshProcessRunner Instance { get; } = new();
+
+    public string? FindSshdExecutable(string? configuredPath = null) => null;
+    public string? FindSshKeygenExecutable() => null;
+
+    public Task EnsureHostKeyAsync(string hostKeyPath, CancellationToken cancellationToken = default) =>
+        Task.FromException(new PlatformNotSupportedException("User-mode sshd management is only supported on Windows."));
+
+    public Task<IUserModeSshProcessHandle> StartSshdAsync(
+        string sshdExecutablePath,
+        string configPath,
+        Action<string> onStderrLine,
+        CancellationToken cancellationToken = default) =>
+        Task.FromException<IUserModeSshProcessHandle>(
+            new PlatformNotSupportedException("User-mode sshd management is only supported on Windows."));
+}
+
+[SupportedOSPlatform("windows")]
 internal sealed partial class WindowsUserModeSshProcessRunner : IUserModeSshProcessRunner
 {
     public string? FindSshdExecutable(string? configuredPath = null)

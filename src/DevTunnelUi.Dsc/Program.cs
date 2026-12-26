@@ -33,7 +33,8 @@ internal static class Program
             return false;
         }
 
-        string fileName = Path.GetFileNameWithoutExtension(commandLineArgs[0].Trim().Trim('"'));
+        string normalized = commandLineArgs[0].Trim().Trim('"').Replace('\\', '/');
+        string fileName = Path.GetFileNameWithoutExtension(normalized);
         return string.Equals(fileName, SshProxyAliasStem, StringComparison.OrdinalIgnoreCase);
     }
 

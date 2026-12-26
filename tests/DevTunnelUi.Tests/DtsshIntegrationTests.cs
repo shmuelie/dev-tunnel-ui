@@ -71,7 +71,7 @@ public sealed class DtsshIntegrationTests
         DtsshService service = new(
             p => string.Equals(p, pathCandidate, StringComparison.OrdinalIgnoreCase)
                  || string.Equals(p, @"D:\custom\dtssh.exe", StringComparison.OrdinalIgnoreCase),
-            () => @"C:\Windows\System32;C:\Tools\Bin");
+            () => $"C:\\Windows\\System32{Path.PathSeparator}C:\\Tools\\Bin");
 
         DtsshDetectionResult fromPath = service.Detect();
         Assert.True(fromPath.IsAvailable);
@@ -162,7 +162,7 @@ public sealed class DtsshIntegrationTests
         FakeClipboardLauncher clipboard = new();
         RecordingTerminalLauncher terminal = new();
 
-        string fakeDtsshPath = @"C:\Tools\dtssh.exe";
+        string fakeDtsshPath = Path.Combine(@"C:\Tools", "dtssh.exe");
         DtsshService dtssh = new(
             p => string.Equals(p, fakeDtsshPath, StringComparison.OrdinalIgnoreCase),
             () => @"C:\Tools");
@@ -419,8 +419,9 @@ public sealed class DtsshIntegrationTests
         RecordingTerminalLauncher terminal = new();
         FakeDialogService dialogs = new() { NextConfirm = true };
 
+        string toolsDtssh = Path.Combine(@"C:\Tools", "dtssh.exe");
         DtsshService dtssh = new(
-            p => string.Equals(p, @"C:\Tools\dtssh.exe", StringComparison.OrdinalIgnoreCase),
+            p => string.Equals(p, toolsDtssh, StringComparison.OrdinalIgnoreCase),
             () => @"C:\Tools");
 
         string tempDir = Path.Combine(Path.GetTempPath(), $"dtssh-sshvm-{Guid.NewGuid():N}");
@@ -656,6 +657,36 @@ public sealed class DtsshIntegrationTests
         Assert.Equal("devbox", entry.HostAlias);
         Assert.Equal((ushort)2222, entry.Port);
         Assert.True(entry.UsesOpenSshTokens);
+    }
+
+    [Fact]
+    public void DtsshService_SupportsBundledTuiCommandTokenAndEditorRecognition()
+    {
+        DtsshService tuiDtssh = new(
+            fileExists: _ => false,
+            getPathEnvironment: () => null,
+            getAppBaseDirectory: () => null,
+            getWindowsAppsDirectory: () => null,
+            bundledCommandToken: "devtunnel-ui ssh-proxy",
+            bundledResolvedPath: "/usr/local/bin/devtunnel-ui",
+            includeWindowsExeNames: false);
+
+        DtsshDetectionResult detected = tuiDtssh.Detect();
+        Assert.True(detected.IsAvailable);
+        Assert.Equal(DtsshSourceKind.Bundled, detected.Source);
+        Assert.Equal("devtunnel-ui ssh-proxy", detected.CommandToken);
+        Assert.Equal(
+            "devtunnel-ui ssh-proxy devtunnel connect t1.usw2 -p 2222",
+            tuiDtssh.BuildProxyCommand("t1.usw2", 2222));
+
+        string snippet = tuiDtssh.BuildSshConfigSnippet("dt-linux", "t1.usw2", 2222, useOpenSshTokens: true);
+        Assert.Contains("ProxyCommand devtunnel-ui ssh-proxy devtunnel connect %h --port %p", snippet);
+
+        SshConfigFileEditor editor = new();
+        IReadOnlyList<SshConfigEntry> parsed = editor.ParseDtsshEntries(snippet);
+        SshConfigEntry entry = Assert.Single(parsed);
+        Assert.Equal("dt-linux", entry.HostAlias);
+        Assert.Equal((ushort)2222, entry.Port);
     }
 
     private sealed class StreamCallbackConnectionFactory(

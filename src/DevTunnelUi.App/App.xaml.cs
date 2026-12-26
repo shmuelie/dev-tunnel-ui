@@ -159,7 +159,7 @@ public partial class App : Application
         IDevTunnelAuthService authService = Services.GetRequiredService<IDevTunnelAuthService>();
         bool allowNonProd = DevTunnelEnvironmentPolicy.AreNonProductionEnvironmentsEnabled();
         DevTunnelEnvironment effectiveEnvironment = DevTunnelEnvironmentPolicy.Normalize(settings.Environment, allowNonProd);
-        authService.Configure(effectiveEnvironment, settings.ShareCliTokenCache);
+        authService.Configure(effectiveEnvironment, settings.ShareCliTokenCache, settings.AllowPlaintextTokenCache);
 
         ToastNotificationService toastService = Services.GetRequiredService<ToastNotificationService>();
         toastService.Initialize(() => ShowDashboard("sessions"));

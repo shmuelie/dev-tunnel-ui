@@ -20,15 +20,18 @@ internal sealed class FakeAuthService : IDevTunnelAuthService
 
     public DevTunnelEnvironment CurrentEnvironment { get; private set; } = DevTunnelEnvironment.Production;
     public bool ShareCliTokenCache { get; private set; } = true;
+    public bool AllowPlaintextTokenCache { get; private set; }
+    public string? TokenCacheStatusNotice { get; set; }
     public Func<DeviceCodeCallback?, CancellationToken, Task<AccountInfo>>? OnSignInMicrosoft { get; set; }
     public int SignOutCalls { get; private set; }
 
     public event EventHandler<AccountInfo>? AccountChanged;
 
-    public void Configure(DevTunnelEnvironment environment, bool shareCliTokenCache)
+    public void Configure(DevTunnelEnvironment environment, bool shareCliTokenCache, bool allowPlaintextTokenCache = false)
     {
         CurrentEnvironment = environment;
         ShareCliTokenCache = shareCliTokenCache;
+        AllowPlaintextTokenCache = allowPlaintextTokenCache;
     }
 
     public Task<AccountInfo> RefreshCurrentAccountAsync(CancellationToken cancellationToken = default)

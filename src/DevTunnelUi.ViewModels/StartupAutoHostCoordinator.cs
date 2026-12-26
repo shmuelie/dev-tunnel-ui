@@ -154,7 +154,7 @@ public sealed class StartupAutoHostCoordinator : IRecipient<NetworkReconnectedMe
 
                 try
                 {
-                    if (IsMachineUserModeSshTunnel(settings, entry) && userModeSshManager is not null)
+                    if (IsMachineUserModeSshTunnel(settings, entry) && userModeSshManager is { IsSupported: true })
                     {
                         await userModeSshManager.StartAsync(
                             preferredPort: settings.UserModeSshPort,

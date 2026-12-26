@@ -243,7 +243,7 @@ public sealed partial class AccountViewModel : ObservableObject
     public async Task SwitchEnvironmentAsync(DevTunnelEnvironment environment)
     {
         DevTunnelEnvironment effective = DevTunnelEnvironmentPolicy.Normalize(environment, allowNonProductionEnvironments);
-        authService.Configure(effective, settingsStore.Current.ShareCliTokenCache);
+        authService.Configure(effective, settingsStore.Current.ShareCliTokenCache, settingsStore.Current.AllowPlaintextTokenCache);
         AppSettings updated = settingsStore.Current with { Environment = effective };
         await settingsStore.SaveAsync(updated);
         messenger.Send(new SettingsChangedMessage(updated));

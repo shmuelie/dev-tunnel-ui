@@ -282,4 +282,19 @@ public sealed class DscResourceTests
     {
         Assert.False(DevTunnelUi.Dsc.Program.IsInvokedAsSshProxy([]));
     }
+
+    [Fact]
+    public void SettingsFilePatcher_BuildMutexName_IsPlatformSafe()
+    {
+        string name = DevTunnelUi.Dsc.Storage.SettingsFilePatcher.BuildMutexName("/tmp/devtunnelui/settings.json");
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.StartsWith("Local\\DevTunnelUi.Dsc.", name, StringComparison.Ordinal);
+        }
+        else
+        {
+            Assert.StartsWith("DevTunnelUi.Dsc.", name, StringComparison.Ordinal);
+            Assert.DoesNotContain("\\", name, StringComparison.Ordinal);
+        }
+    }
 }

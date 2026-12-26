@@ -165,6 +165,26 @@ public sealed class UserModeSshServerTests
         }
     }
 
+    [Fact]
+    public async Task UserModeSshServerManager_NonWindowsPlatform_ReportsUnsupportedWithoutThrowingOnStatus()
+    {
+        TraceSourceRingBuffer trace = new();
+        UserModeSshServerManager mgr = new(
+            trace,
+            UnsupportedPlatformUserModeSshProcessRunner.Instance,
+            isPortAvailable: _ => true,
+            pickPort: p => p,
+            workDirectory: Path.GetTempPath(),
+            defaultAuthorizedKeysPath: Path.Combine(Path.GetTempPath(), "authorized_keys"),
+            startupGraceDelay: TimeSpan.Zero,
+            isSupported: false);
+
+        Assert.False(mgr.IsSupported);
+        Assert.Null(mgr.DetectSshdExecutable());
+        Assert.False(mgr.CurrentStatus.IsRunning);
+        await Assert.ThrowsAsync<PlatformNotSupportedException>(() => mgr.StartAsync(2222));
+    }
+
     private sealed class FakeUserSshRunner : IUserModeSshProcessRunner
     {
         public string? SshdPath { get; set; } = @"C:\Windows\System32\OpenSSH\sshd.exe";

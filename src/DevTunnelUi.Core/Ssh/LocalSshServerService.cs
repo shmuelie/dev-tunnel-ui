@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
 using System.Security.Principal;
-using System.Text;
+using DevTunnelUi.Core.Settings;
 
 namespace DevTunnelUi.Core.Ssh;
 
@@ -56,6 +57,7 @@ public sealed record LocalSshServerStatus(
 
 public interface ILocalSshServerService
 {
+    bool IsSupported => true;
     LocalSshServerStatus Inspect();
     Task<string> AppendStandardUserAuthorizedKeyAsync(string publicKey, CancellationToken cancellationToken = default);
 }
@@ -71,16 +73,18 @@ public sealed partial class LocalSshServerService : ILocalSshServerService
     private readonly string programDataPath;
     private readonly string userProfilePath;
     private readonly string[] sshdCandidatePaths;
+    private readonly bool isSupported;
 
     public LocalSshServerService()
         : this(
             File.Exists,
             File.ReadAllText,
-            QueryWindowsService,
+            QueryPlatformService,
             DetectCurrentUserIdentity,
             Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
             Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-            BuildDefaultSshdCandidatePaths())
+            BuildDefaultSshdCandidatePaths(),
+            isSupported: OperatingSystem.IsWindows())
     {
     }
 
@@ -91,7 +95,8 @@ public sealed partial class LocalSshServerService : ILocalSshServerService
         Func<LocalUserIdentityInfo> getIdentity,
         string programDataPath,
         string userProfilePath,
-        string[]? sshdCandidatePaths = null)
+        string[]? sshdCandidatePaths = null,
+        bool isSupported = true)
     {
         this.fileExists = fileExists;
         this.readAllText = readAllText;
@@ -100,26 +105,14 @@ public sealed partial class LocalSshServerService : ILocalSshServerService
         this.programDataPath = programDataPath;
         this.userProfilePath = userProfilePath;
         this.sshdCandidatePaths = sshdCandidatePaths ?? BuildDefaultSshdCandidatePaths();
+        this.isSupported = isSupported;
     }
+
+    public bool IsSupported => isSupported;
 
     public LocalSshServerStatus Inspect()
     {
-        string? sshdPath = sshdCandidatePaths.FirstOrDefault(fileExists);
-        SshdServiceProbeResult service = queryService(SshdServiceName);
-        bool isInstalled = !string.IsNullOrWhiteSpace(sshdPath) || service.Exists;
-
-        string configPath = Path.Combine(programDataPath, "ssh", "sshd_config");
-        SshdConfigInfo config = InspectSshdConfig(configPath);
-
         LocalUserIdentityInfo identity = getIdentity();
-        bool useAdminKeys = identity.IsLocalAdministrator
-            && (config.HasAdminAuthorizedKeysMatch || !config.ConfigReadable || !config.ConfigExists);
-
-        string authorizedKeysPath = useAdminKeys
-            ? Path.Combine(programDataPath, "ssh", "administrators_authorized_keys")
-            : Path.Combine(userProfilePath, ".ssh", "authorized_keys");
-        bool authorizedKeysExists = fileExists(authorizedKeysPath);
-
         List<string> usernames = [];
         if (!string.IsNullOrWhiteSpace(identity.UserName))
         {
@@ -131,6 +124,46 @@ public sealed partial class LocalSshServerService : ILocalSshServerService
         {
             usernames.Add(identity.DomainQualifiedUserName);
         }
+
+        if (!isSupported)
+        {
+            string userKeysPath = Path.Combine(userProfilePath, ".ssh", "authorized_keys");
+            SshdConfigInfo defaultConfig = new(
+                ConfigPath: "/etc/ssh/sshd_config",
+                ConfigExists: false,
+                ConfigReadable: false,
+                EffectivePort: SshdConfigParser.DefaultPort,
+                PubkeyAuthentication: null,
+                PasswordAuthentication: null,
+                HasAdminAuthorizedKeysMatch: false);
+
+            return new LocalSshServerStatus(
+                IsOpenSshServerInstalled: false,
+                SshdExecutablePath: null,
+                ServiceState: SshdServiceState.Unknown,
+                ServiceStartType: SshdServiceStartType.Unknown,
+                Config: defaultConfig,
+                IsCurrentUserAdministrator: false,
+                ActiveAuthorizedKeysPath: userKeysPath,
+                ActiveAuthorizedKeysExists: fileExists(userKeysPath),
+                SuggestedUsernames: usernames,
+                SummaryText: "Local OpenSSH Server management is Windows-only; configure your system sshd directly and host its port via Dev Tunnel.");
+        }
+
+        string? sshdPath = sshdCandidatePaths.FirstOrDefault(fileExists);
+        SshdServiceProbeResult service = queryService(SshdServiceName);
+        bool isInstalled = !string.IsNullOrWhiteSpace(sshdPath) || service.Exists;
+
+        string configPath = Path.Combine(programDataPath, "ssh", "sshd_config");
+        SshdConfigInfo config = InspectSshdConfig(configPath);
+
+        bool useAdminKeys = identity.IsLocalAdministrator
+            && (config.HasAdminAuthorizedKeysMatch || !config.ConfigReadable || !config.ConfigExists);
+
+        string authorizedKeysPath = useAdminKeys
+            ? Path.Combine(programDataPath, "ssh", "administrators_authorized_keys")
+            : Path.Combine(userProfilePath, ".ssh", "authorized_keys");
+        bool authorizedKeysExists = fileExists(authorizedKeysPath);
 
         string summary = !isInstalled
             ? "Windows OpenSSH Server (sshd) is not installed."
@@ -161,7 +194,7 @@ public sealed partial class LocalSshServerService : ILocalSshServerService
         }
 
         string sshDir = Path.Combine(userProfilePath, ".ssh");
-        Directory.CreateDirectory(sshDir);
+        SecureFileIO.EnsureDirectory(sshDir, restrictPermissions: true);
         string targetPath = Path.Combine(sshDir, "authorized_keys");
 
         List<string> lines = [];
@@ -183,27 +216,12 @@ public sealed partial class LocalSshServerService : ILocalSshServerService
         }
 
         string payload = string.Join(Environment.NewLine, lines) + Environment.NewLine;
-        string tempPath = Path.Combine(sshDir, $"authorized_keys.{Guid.NewGuid():N}.tmp");
-        try
-        {
-            await File.WriteAllTextAsync(tempPath, payload, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false), cancellationToken)
-                .ConfigureAwait(false);
-            File.Move(tempPath, targetPath, overwrite: true);
-        }
-        finally
-        {
-            if (File.Exists(tempPath))
-            {
-                try
-                {
-                    File.Delete(tempPath);
-                }
-                catch
-                {
-                    // Best-effort temp cleanup.
-                }
-            }
-        }
+        await SecureFileIO.WriteAllTextAtomicAsync(
+            targetPath,
+            payload,
+            restrictPermissions: true,
+            restrictNewDirectoryPermissions: true,
+            cancellationToken: cancellationToken).ConfigureAwait(false);
 
         return targetPath;
     }
@@ -243,6 +261,11 @@ public sealed partial class LocalSshServerService : ILocalSshServerService
 
     private static string[] BuildDefaultSshdCandidatePaths()
     {
+        if (!OperatingSystem.IsWindows())
+        {
+            return [];
+        }
+
         List<string> paths = [];
         string system32 = Environment.GetFolderPath(Environment.SpecialFolder.System);
         if (!string.IsNullOrWhiteSpace(system32))
@@ -260,6 +283,17 @@ public sealed partial class LocalSshServerService : ILocalSshServerService
     }
 
     private static LocalUserIdentityInfo DetectCurrentUserIdentity()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return DetectWindowsUserIdentity();
+        }
+
+        return new LocalUserIdentityInfo(Environment.UserName, null, IsLocalAdministrator: false);
+    }
+
+    [SupportedOSPlatform("windows")]
+    private static LocalUserIdentityInfo DetectWindowsUserIdentity()
     {
         string userName = Environment.UserName;
         string? domainQualified = null;
@@ -281,6 +315,7 @@ public sealed partial class LocalSshServerService : ILocalSshServerService
         return new LocalUserIdentityInfo(userName, domainQualified, isAdmin);
     }
 
+    [SupportedOSPlatform("windows")]
     private static unsafe bool IsSplitTokenAdministrator(nint tokenHandle)
     {
         const uint TokenElevationType = 18;
@@ -297,6 +332,12 @@ public sealed partial class LocalSshServerService : ILocalSshServerService
         return false;
     }
 
+    private static SshdServiceProbeResult QueryPlatformService(string serviceName) =>
+        OperatingSystem.IsWindows()
+            ? QueryWindowsService(serviceName)
+            : new SshdServiceProbeResult(false, SshdServiceState.Unknown, SshdServiceStartType.Unknown);
+
+    [SupportedOSPlatform("windows")]
     private static unsafe SshdServiceProbeResult QueryWindowsService(string serviceName)
     {
         const uint ScManagerConnect = 0x0001;

@@ -107,6 +107,8 @@ public sealed partial class SshHostViewModel
     [NotifyPropertyChangedFor(nameof(RequiresAdminKeyAppend))]
     public partial int HostModeIndex { get; set; }
 
+    public bool IsLocalSshManagementSupported => localSshService.IsSupported && userModeSshManager.IsSupported;
+
     public bool IsUserModeSelected => HostModeIndex == 0;
     public bool IsSystemServiceModeSelected => HostModeIndex == 1;
 
@@ -536,7 +538,7 @@ public sealed partial class SshHostViewModel
             if (existing is { IsActive: true })
             {
                 await sessionManager.StopHostingAsync(tunnel.TunnelId, tunnel.ClusterId ?? "default");
-                if (IsUserModeSelected && userModeSshManager.CurrentStatus.IsRunning)
+                if (IsUserModeSelected && userModeSshManager.IsSupported && userModeSshManager.CurrentStatus.IsRunning)
                 {
                     await userModeSshManager.StopAsync();
                 }
@@ -547,7 +549,7 @@ public sealed partial class SshHostViewModel
             }
 
             ushort port = ComputeEffectivePort();
-            if (IsUserModeSelected)
+            if (IsUserModeSelected && userModeSshManager.IsSupported)
             {
                 if (!TryParseUserModePort(out ushort parsedPort, out string? portError))
                 {

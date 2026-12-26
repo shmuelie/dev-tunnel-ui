@@ -1,4 +1,5 @@
 using System.Text;
+using DevTunnelUi.Core.Settings;
 
 namespace DevTunnelUi.Core.Ssh;
 
@@ -321,13 +322,13 @@ public sealed class SshConfigFileEditor : ISshConfigFileEditor
         return targetPath;
     }
 
-    private static async Task WriteAtomicallyAsync(string targetPath, string content, CancellationToken cancellationToken)
-    {
-        string tempPath = $"{targetPath}.{Guid.NewGuid():N}.tmp";
-        await File.WriteAllTextAsync(tempPath, content, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false), cancellationToken)
-            .ConfigureAwait(false);
-        File.Move(tempPath, targetPath, overwrite: true);
-    }
+    private static Task WriteAtomicallyAsync(string targetPath, string content, CancellationToken cancellationToken) =>
+        SecureFileIO.WriteAllTextAtomicAsync(
+            targetPath,
+            content,
+            restrictPermissions: true,
+            restrictNewDirectoryPermissions: true,
+            cancellationToken: cancellationToken);
 
     private static SshConfigEntry? TryParseHostBlock(
         IReadOnlyList<string> blockLines,
@@ -436,7 +437,8 @@ public sealed class SshConfigFileEditor : ISshConfigFileEditor
 
         return proxyCommand.Contains("dtssh", StringComparison.OrdinalIgnoreCase)
             || proxyCommand.Contains("devtunnelui-ssh", StringComparison.OrdinalIgnoreCase)
-            || proxyCommand.Contains("DevTunnelUi.Proxy", StringComparison.OrdinalIgnoreCase);
+            || proxyCommand.Contains("DevTunnelUi.Proxy", StringComparison.OrdinalIgnoreCase)
+            || proxyCommand.Contains("devtunnel-ui ssh-proxy", StringComparison.OrdinalIgnoreCase);
     }
 
     private static ushort? TryExtractPortFromProxyCommand(string proxyCommand)
