@@ -67,21 +67,26 @@ public sealed class DtsshIntegrationTests
     [Fact]
     public void DtsshService_DetectsCustomPathAndPathEnvironment()
     {
-        string pathCandidate = Path.Combine(@"C:\Tools\Bin", "dtssh.exe");
+        string sysDir = Path.Combine(Path.GetTempPath(), "devtunnelui-sys");
+        string toolsDir = Path.Combine(Path.GetTempPath(), "devtunnelui-tools", "bin");
+        string pathCandidate = Path.Combine(toolsDir, "dtssh.exe");
+        string customPath = Path.Combine(Path.GetTempPath(), "devtunnelui-custom", "dtssh.exe");
+        string missingPath = Path.Combine(Path.GetTempPath(), "devtunnelui-missing", "dtssh.exe");
+
         DtsshService service = new(
             p => string.Equals(p, pathCandidate, StringComparison.OrdinalIgnoreCase)
-                 || string.Equals(p, @"D:\custom\dtssh.exe", StringComparison.OrdinalIgnoreCase),
-            () => $"C:\\Windows\\System32{Path.PathSeparator}C:\\Tools\\Bin");
+                 || string.Equals(p, customPath, StringComparison.OrdinalIgnoreCase),
+            () => $"{sysDir}{Path.PathSeparator}{toolsDir}");
 
         DtsshDetectionResult fromPath = service.Detect();
         Assert.True(fromPath.IsAvailable);
         Assert.Equal(pathCandidate, fromPath.ResolvedPath);
 
-        DtsshDetectionResult fromCustom = service.Detect(@"D:\custom\dtssh.exe");
+        DtsshDetectionResult fromCustom = service.Detect(customPath);
         Assert.True(fromCustom.IsAvailable);
-        Assert.Equal(@"D:\custom\dtssh.exe", fromCustom.ResolvedPath);
+        Assert.Equal(customPath, fromCustom.ResolvedPath);
 
-        DtsshDetectionResult missingCustom = service.Detect(@"D:\missing\dtssh.exe");
+        DtsshDetectionResult missingCustom = service.Detect(missingPath);
         Assert.False(missingCustom.IsAvailable);
         Assert.Null(missingCustom.ResolvedPath);
     }
@@ -162,10 +167,11 @@ public sealed class DtsshIntegrationTests
         FakeClipboardLauncher clipboard = new();
         RecordingTerminalLauncher terminal = new();
 
-        string fakeDtsshPath = Path.Combine(@"C:\Tools", "dtssh.exe");
+        string fakeToolsDir = Path.Combine(Path.GetTempPath(), "devtunnelui-tools");
+        string fakeDtsshPath = Path.Combine(fakeToolsDir, "dtssh.exe");
         DtsshService dtssh = new(
             p => string.Equals(p, fakeDtsshPath, StringComparison.OrdinalIgnoreCase),
-            () => @"C:\Tools");
+            () => fakeToolsDir);
 
         string tempConfigDir = Path.Combine(Path.GetTempPath(), $"dtssh-vm-{Guid.NewGuid():N}");
         Directory.CreateDirectory(tempConfigDir);
@@ -419,10 +425,11 @@ public sealed class DtsshIntegrationTests
         RecordingTerminalLauncher terminal = new();
         FakeDialogService dialogs = new() { NextConfirm = true };
 
-        string toolsDtssh = Path.Combine(@"C:\Tools", "dtssh.exe");
+        string toolsDir = Path.Combine(Path.GetTempPath(), "devtunnelui-tools");
+        string toolsDtssh = Path.Combine(toolsDir, "dtssh.exe");
         DtsshService dtssh = new(
             p => string.Equals(p, toolsDtssh, StringComparison.OrdinalIgnoreCase),
-            () => @"C:\Tools");
+            () => toolsDir);
 
         string tempDir = Path.Combine(Path.GetTempPath(), $"dtssh-sshvm-{Guid.NewGuid():N}");
         Directory.CreateDirectory(tempDir);
