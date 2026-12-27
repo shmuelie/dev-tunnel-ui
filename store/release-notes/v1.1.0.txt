@@ -1,0 +1,8 @@
+What's new in DevTunnel UI 1.1.0
+
+Highlights:
+- Added a cross-platform Terminal UI (devtunnel-ui) for Windows, macOS, and Linux, including SSH sessions, WSL, tmux/screen, and headless servers.
+- Full tunnel, port, access control (ACL), active Host/Client session, SSH configuration, account, quota, diagnostic log, and settings management in the terminal companion.
+- Built-in cross-platform OpenSSH ProxyCommand subcommand (devtunnel-ui ssh-proxy) so SSH host entries work without a separate dtssh installation.
+- Enhanced authentication and security across platforms with native OS secret storage (Windows DPAPI, macOS Keychain, Linux Secret Service), automatic device-code sign-in over SSH and headless terminals, fail-closed in-memory headless Linux token handling with optional 0600 file opt-in, and owner-only 0600 permissions for SSH config and settings files on Unix.
+- Added deferred in-use app updates on Windows so active tunnel sessions are not interrupted during background Store updates.
