@@ -4,6 +4,8 @@ All notable changes to DevTunnel UI will be documented in this file.
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-26
+
 ### Added
 - Cross-platform `net10.0` support for `DevTunnelUi.Core`, `DevTunnelUi.ViewModels`, `DevTunnelUi.Dsc`, and `DevTunnelUi.Tests` with OS-guarded Windows APIs, macOS Keychain / Linux Secret Service token persistence, fail-closed in-memory headless Linux token caching (with explicit `AllowPlaintextTokenCache` `0600` opt-in), POSIX `0600` atomic file writes, and Windows/Linux/macOS CI testing (#40, #73).
 - Cross-platform **Terminal UI (`src/DevTunnelUi.Tui`)** built on `Terminal.Gui` v2 for Windows, macOS, and Linux with full WinUI feature parity (Tunnels, Active Sessions, SSH config & host snippets, Account, Quotas & Logs, Settings), built-in `devtunnel-ui ssh-proxy` OpenSSH `ProxyCommand` subcommand, standalone Native AOT binaries (`win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`, `osx-arm64`), and `.NET global tool` packaging (`DevTunnelUi.Tui` / `devtunnel-ui`) (#40).
