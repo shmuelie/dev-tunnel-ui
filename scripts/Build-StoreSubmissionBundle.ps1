@@ -232,11 +232,21 @@ function Write-DeterministicZip {
         [Parameter(Mandatory = $true)][string] $SourceDirectory,
         [Parameter(Mandatory = $true)][string] $DestinationZipPath
     )
+    $resolvedSource = if ([System.IO.Path]::IsPathRooted($SourceDirectory)) {
+        [System.IO.Path]::GetFullPath($SourceDirectory)
+    } else {
+        [System.IO.Path]::GetFullPath((Join-Path (Get-Location).Path $SourceDirectory))
+    }
+    $resolvedDest = if ([System.IO.Path]::IsPathRooted($DestinationZipPath)) {
+        [System.IO.Path]::GetFullPath($DestinationZipPath)
+    } else {
+        [System.IO.Path]::GetFullPath((Join-Path (Get-Location).Path $DestinationZipPath))
+    }
     $fixedTimestamp = New-Object System.DateTimeOffset(2026, 1, 1, 0, 0, 0, [System.TimeSpan]::Zero)
-    $prefix = $SourceDirectory.TrimEnd('\') + '\'
-    $files = @(Get-ChildItem -LiteralPath $SourceDirectory -Recurse -File | Sort-Object { ($_.FullName.Substring($prefix.Length) -replace '\\', '/') })
+    $prefix = $resolvedSource.TrimEnd('\', '/') + [System.IO.Path]::DirectorySeparatorChar
+    $files = @(Get-ChildItem -LiteralPath $resolvedSource -Recurse -File | Sort-Object { ($_.FullName.Substring($prefix.Length) -replace '\\', '/') })
 
-    $zip = [System.IO.Compression.ZipFile]::Open($DestinationZipPath, [System.IO.Compression.ZipArchiveMode]::Create)
+    $zip = [System.IO.Compression.ZipFile]::Open($resolvedDest, [System.IO.Compression.ZipArchiveMode]::Create)
     try {
         foreach ($f in $files) {
             $rel = ($f.FullName.Substring($prefix.Length)) -replace '\\', '/'
@@ -353,7 +363,12 @@ function Invoke-BuildStoreBundle {
     }
     New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 
-    # --- Resolve baseline state ("last run") ----------------------------------
+    # --- Resolve output directory & baseline state ("last run") ---------------
+    $OutDir = if ([System.IO.Path]::IsPathRooted($OutDir)) {
+        [System.IO.Path]::GetFullPath($OutDir)
+    } else {
+        [System.IO.Path]::GetFullPath((Join-Path (Get-Location).Path $OutDir))
+    }
     $savedStatePath = Join-Path $OutDir 'last-listing-state.json'
     $baseline = $null
     if (-not $ForceFull) {
