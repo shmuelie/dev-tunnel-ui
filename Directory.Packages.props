@@ -38,6 +38,10 @@
     <PackageVersion Include="Shmuelie.Dsc.Json" Version="1.2.1" />
     <PackageVersion Include="Shmuelie.Dsc.SchemaGen" Version="1.2.1" />
 
+    <!-- Terminal UI (cross-platform .NET 10 TUI) -->
+    <PackageVersion Include="Terminal.Gui" Version="2.6.0" />
+    <PackageVersion Include="System.Text.Json" Version="11.0.1" />
+
     <!-- Testing -->
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageVersion Include="xunit.v3" Version="3.2.2" />

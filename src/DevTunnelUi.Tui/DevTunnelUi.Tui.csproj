@@ -1,0 +1,58 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>DevTunnelUi.Tui</RootNamespace>
+    <AssemblyName>devtunnel-ui</AssemblyName>
+    <IsAotCompatible>true</IsAotCompatible>
+    <EnableAotAnalyzer>true</EnableAotAnalyzer>
+    <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
+    <PublishTrimmed Condition="'$(PublishAot)' == 'true'">true</PublishTrimmed>
+    <SelfContained Condition="'$(PublishAot)' == 'true'">true</SelfContained>
+    <StripSymbols Condition="'$(PublishAot)' == 'true' and !$(RuntimeIdentifier.StartsWith('win-'))">true</StripSymbols>
+    <!-- Microsoft.DevTunnels.Management deserializes internal error DTOs via reflection. -->
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+
+    <!-- .NET Global Tool packaging (dotnet pack without PublishAot) -->
+    <PackAsTool>true</PackAsTool>
+    <PackageId>DevTunnelUi.Tui</PackageId>
+    <ToolCommandName>devtunnel-ui</ToolCommandName>
+    <Description>Cross-platform Terminal UI (TUI) and built-in OpenSSH ProxyCommand companion for Microsoft Dev Tunnels.</Description>
+    <PackageTags>devtunnels;devtunnel;tui;ssh;terminal;terminal-gui</PackageTags>
+    <PackageProjectUrl>https://shmuelie.github.io/dev-tunnel-ui/</PackageProjectUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="DevTunnelUi.Tests" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(PublishAot)' == 'true'">
+    <!-- Keep DevTunnels contract, management, connection, SSH, and Windows CNG types intact for SDK internal reflection. -->
+    <TrimmerRootAssembly Include="Microsoft.DevTunnels.Contracts" />
+    <TrimmerRootAssembly Include="Microsoft.DevTunnels.Management" />
+    <TrimmerRootAssembly Include="Microsoft.DevTunnels.Connections" />
+    <TrimmerRootAssembly Include="Microsoft.DevTunnels.Ssh" />
+    <TrimmerRootAssembly Include="Microsoft.DevTunnels.Ssh.Tcp" />
+    <TrimmerRootAssembly Include="System.Security.Cryptography.Cng" Condition="$(RuntimeIdentifier.StartsWith('win-'))" />
+    <TrimmerRootDescriptor Include="..\DevTunnelUi.App\TrimmerRoots.xml" Condition="$(RuntimeIdentifier.StartsWith('win-'))" />
+    <LinkerArg Include="/PDBALTPATH:%_PDB%" Condition="$(RuntimeIdentifier.StartsWith('win-'))" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
+    <PackageReference Include="System.Text.Json" />
+    <PackageReference Include="Terminal.Gui" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\DevTunnelUi.Core\DevTunnelUi.Core.csproj" />
+    <ProjectReference Include="..\DevTunnelUi.ViewModels\DevTunnelUi.ViewModels.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+    <None Include="..\..\THIRD-PARTY-NOTICES.txt" Pack="true" PackagePath="\" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

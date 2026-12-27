@@ -65,6 +65,11 @@ The following packages are licensed under the MIT License:
   Copyright (c) Shmuelie.
   https://github.com/shmuelie/Shmuelie.Dsc
 
+- Terminal.Gui (Terminal.Gui, ColorHelper, Markdig, System.IO.Abstractions,
+  TextMateSharp, TextMateSharp.Grammars, Wcwidth)
+  Copyright (c) Miguel de Icaza, Tig Kindel, and Terminal.Gui Contributors.
+  https://github.com/gui-cs/Terminal.Gui
+
 MIT License Text:
 
 Permission is hereby granted, free of charge, to any person obtaining a copy

@@ -2,6 +2,8 @@
   href: index.md
 - name: Installation
   href: installation.md
+- name: Terminal UI (Windows, macOS & Linux)
+  href: tui.md
 - name: Authentication & Token Cache
   href: authentication.md
 - name: Tunnels, Ports & Access Control

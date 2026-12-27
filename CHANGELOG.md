@@ -4,6 +4,10 @@ All notable changes to DevTunnel UI will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+- Cross-platform `net10.0` support for `DevTunnelUi.Core`, `DevTunnelUi.ViewModels`, `DevTunnelUi.Dsc`, and `DevTunnelUi.Tests` with OS-guarded Windows APIs, macOS Keychain / Linux Secret Service token persistence, fail-closed in-memory headless Linux token caching (with explicit `AllowPlaintextTokenCache` `0600` opt-in), POSIX `0600` atomic file writes, and Windows/Linux/macOS CI testing (#40, #73).
+- Cross-platform **Terminal UI (`src/DevTunnelUi.Tui`)** built on `Terminal.Gui` v2 for Windows, macOS, and Linux with full WinUI feature parity (Tunnels, Active Sessions, SSH config & host snippets, Account, Quotas & Logs, Settings), built-in `devtunnel-ui ssh-proxy` OpenSSH `ProxyCommand` subcommand, standalone Native AOT binaries (`win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`, `osx-arm64`), and `.NET global tool` packaging (`DevTunnelUi.Tui` / `devtunnel-ui`) (#40).
+
 ### Changed
 - Aligned Microsoft Store listing metadata (`store/listing.json`, closed Draft 2020-12 `store/listing.schema.json`), canonical kebab-case Partner Center artwork (`scripts/New-StoreAssets.ps1 -Scope All|Store|Msix`), authentic live-captured `1920×1080` WinUI 3 screenshots (`scripts/New-StoreScreenshots.ps1`), Partner Center-compliant overview MP4 trailer/thumbnail/WebVTT captions (`scripts/New-StoreTrailers.ps1`), cross-PowerShell release-notes/validator/delta-bundle scripts (`scripts/New-StoreReleaseNotes.ps1`, `scripts/Test-StoreListing.ps1`, `scripts/Build-StoreSubmissionBundle.ps1`), direct Partner Center Submission API automation (`scripts/Ci/Submit-MicrosoftStore.mjs`), and `Package.appxmanifest` (`mp:PhoneIdentity` + `uap17:UpdateWhileInUse=defer`) with the `shmuelie-microsoft-store` standard (#69). <!-- internal -->
 - Removed internal implementation jargon (`WinUI 3`, `Native AOT`, `.NET SDK`, `self-contained`) and raw URLs from shopper-facing Microsoft Store copy, trailer assets, and release notes, and enforced hard-error jargon and URL validation in `scripts/Test-StoreListing.ps1` (#71). <!-- internal -->

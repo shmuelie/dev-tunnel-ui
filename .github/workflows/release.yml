@@ -193,8 +193,105 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  build-tui:
+    needs: validate
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            rid: win-x64
+            exe: devtunnel-ui.exe
+            archive: zip
+          - os: windows-latest
+            rid: win-arm64
+            exe: devtunnel-ui.exe
+            archive: zip
+          - os: ubuntu-latest
+            rid: linux-x64
+            exe: devtunnel-ui
+            archive: tar.gz
+          - os: ubuntu-24.04-arm
+            rid: linux-arm64
+            exe: devtunnel-ui
+            archive: tar.gz
+          - os: macos-latest
+            rid: osx-arm64
+            exe: devtunnel-ui
+            archive: tar.gz
+    name: Build TUI (${{ matrix.rid }})
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Ensure ARM64 MSVC cross-compile tools
+        if: matrix.rid == 'win-arm64'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $installer = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vs_installer.exe"
+          $installPath = & $vswhere -latest -products * -requires Microsoft.Component.MSBuild -property installationPath | Select-Object -First 1
+          if (-not $installPath) { throw 'Visual Studio installation not found.' }
+          $hasArm64 = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.ARM64 -property installationPath 2>$null
+          if (-not $hasArm64) {
+            & $installer modify --installPath $installPath --passive --norestart --wait --add Microsoft.VisualStudio.Component.VC.Tools.ARM64
+            if ($LASTEXITCODE -notin @(0, 3010)) {
+              throw "Visual Studio Installer failed with exit code $LASTEXITCODE."
+            }
+          }
+
+      - name: Ensure Linux Native AOT prerequisites
+        if: runner.os == 'Linux'
+        shell: bash
+        run: sudo apt-get update && sudo apt-get install -y clang zlib1g-dev
+
+      - name: Publish Native AOT TUI (${{ matrix.rid }})
+        shell: pwsh
+        run: dotnet publish src/DevTunnelUi.Tui/DevTunnelUi.Tui.csproj -c Release -r ${{ matrix.rid }} -p:PublishAot=true -o out/tui-raw/${{ matrix.rid }}
+
+      - name: Package TUI archive (${{ matrix.rid }})
+        shell: pwsh
+        env:
+          RELEASE_VERSION: ${{ needs.validate.outputs.version }}
+        run: |
+          Set-StrictMode -Version Latest
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Path out/tui-dist -Force | Out-Null
+          $src = "out/tui-raw/${{ matrix.rid }}"
+          $baseName = "devtunnel-ui_$($env:RELEASE_VERSION)_${{ matrix.rid }}"
+          if ('${{ matrix.archive }}' -eq 'zip') {
+            Compress-Archive -Path "$src/${{ matrix.exe }}", "$src/THIRD-PARTY-NOTICES.txt" -DestinationPath "out/tui-dist/$baseName.zip" -Force
+          }
+          else {
+            tar -czf "out/tui-dist/$baseName.tar.gz" -C $src "${{ matrix.exe }}" "THIRD-PARTY-NOTICES.txt"
+            if ($LASTEXITCODE -ne 0) { throw "tar failed with exit code $LASTEXITCODE." }
+          }
+
+      - name: Pack .NET global tool NuGet package
+        if: matrix.rid == 'linux-x64'
+        shell: pwsh
+        run: dotnet pack src/DevTunnelUi.Tui/DevTunnelUi.Tui.csproj -c Release -o out/tui-dist
+
+      - name: Upload TUI release artifacts (${{ matrix.rid }})
+        uses: actions/upload-artifact@v7
+        with:
+          name: DevTunnelUi-tui-${{ matrix.rid }}
+          path: out/tui-dist/*
+          if-no-files-found: error
+          retention-days: 14
+
   release:
-    needs: [ validate, build ]
+    needs: [ validate, build, build-tui ]
     runs-on: windows-latest
     permissions:
       contents: write
@@ -218,6 +315,13 @@ jobs:
         with:
           name: DevTunnelUi-arm64-msix
           path: out/msix
+
+      - name: Download TUI artifacts
+        uses: actions/download-artifact@v8
+        with:
+          pattern: DevTunnelUi-tui-*
+          merge-multiple: true
+          path: out/tui-dist
 
       - name: Assemble .msixbundle, .msixupload, and SHA256SUMS.txt
         shell: pwsh
@@ -360,13 +464,17 @@ jobs:
           $destListingZip = Join-Path $releaseDir $listingZipName
           Copy-Item -LiteralPath $listingZip -Destination $destListingZip -Force
 
-          # Rebuild SHA256SUMS.txt covering both .msixupload and *_store-listing.zip
-          $uploadName = "DevTunnelUi_$($env:RELEASE_VERSION).msixupload"
-          $uploadPath = Join-Path $releaseDir $uploadName
-          $sumLines = @(
-            "$((Get-FileHash -LiteralPath $uploadPath -Algorithm SHA256).Hash.ToLowerInvariant())  $uploadName",
-            "$((Get-FileHash -LiteralPath $destListingZip -Algorithm SHA256).Hash.ToLowerInvariant())  $listingZipName"
-          )
+          # Stage TUI standalone Native AOT archives and .NET global tool .nupkg into out/release
+          $tuiFiles = @(Get-ChildItem -LiteralPath 'out\tui-dist' -File | Sort-Object Name)
+          foreach ($f in $tuiFiles) {
+            Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $releaseDir $f.Name) -Force
+          }
+
+          # Rebuild SHA256SUMS.txt covering MSIX upload, Store listing bundle, and TUI release assets
+          $sumTargets = @(Get-ChildItem -LiteralPath $releaseDir -File | Where-Object { $_.Name -ne 'SHA256SUMS.txt' } | Sort-Object Name)
+          $sumLines = @(foreach ($f in $sumTargets) {
+            "$((Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($f.Name)"
+          })
           $sumsPath = Join-Path $releaseDir 'SHA256SUMS.txt'
           $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
           [System.IO.File]::WriteAllText($sumsPath, (($sumLines -join "`n") + "`n"), $utf8NoBom)
@@ -380,10 +488,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: DevTunnelUi-${{ needs.validate.outputs.tag }}-release
-          path: |
-            out/release/DevTunnelUi_${{ needs.validate.outputs.version }}.msixupload
-            out/release/DevTunnelUi_${{ needs.validate.outputs.version }}.0_store-listing.zip
-            out/release/SHA256SUMS.txt
+          path: out/release/*
           if-no-files-found: error
           retention-days: 14
 
@@ -394,6 +499,8 @@ jobs:
           subject-path: |
             out/release/DevTunnelUi_${{ needs.validate.outputs.version }}.msixupload
             out/release/DevTunnelUi_${{ needs.validate.outputs.version }}.0_store-listing.zip
+            out/release/devtunnel-ui_${{ needs.validate.outputs.version }}_*
+            out/release/DevTunnelUi.Tui.${{ needs.validate.outputs.version }}.nupkg
 
       - name: Publish or update GitHub Release
         if: github.event_name == 'push' || inputs.publish_release == true
@@ -407,23 +514,20 @@ jobs:
           $ErrorActionPreference = 'Stop'
 
           $tag = $env:RELEASE_TAG
-          $version = $env:RELEASE_VERSION
           $notesFile = "store\release-notes\$tag.txt"
-          $uploadPath = "out\release\DevTunnelUi_${version}.msixupload"
-          $listingZipPath = "out\release\DevTunnelUi_${version}.0_store-listing.zip"
-          $sumsPath = 'out\release\SHA256SUMS.txt'
+          $releaseFiles = @(Get-ChildItem -LiteralPath 'out\release' -File | Sort-Object Name | ForEach-Object { $_.FullName })
 
           gh release view $tag *> $null
           if ($LASTEXITCODE -eq 0) {
             Write-Host "Updating existing GitHub Release $tag..." -ForegroundColor Cyan
             gh release edit $tag --title "DevTunnel UI $tag" --notes-file $notesFile
             if ($LASTEXITCODE -ne 0) { throw "gh release edit failed with exit code $LASTEXITCODE." }
-            gh release upload $tag $uploadPath $listingZipPath $sumsPath --clobber
+            gh release upload $tag @releaseFiles --clobber
             if ($LASTEXITCODE -ne 0) { throw "gh release upload failed with exit code $LASTEXITCODE." }
           }
           else {
             Write-Host "Creating GitHub Release $tag..." -ForegroundColor Cyan
-            gh release create $tag $uploadPath $listingZipPath $sumsPath --title "DevTunnel UI $tag" --notes-file $notesFile
+            gh release create $tag @releaseFiles --title "DevTunnel UI $tag" --notes-file $notesFile
             if ($LASTEXITCODE -ne 0) { throw "gh release create failed with exit code $LASTEXITCODE." }
           }
 
