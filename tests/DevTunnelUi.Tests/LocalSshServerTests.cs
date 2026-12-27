@@ -81,10 +81,10 @@ public sealed class LocalSshServerTests
     [Fact]
     public void LocalSshServerService_InspectsAdminAndStandardUserStatesAndHandlesUnreadableConfig()
     {
-        string sshdExe = @"C:\Windows\System32\OpenSSH\sshd.exe";
-        string cfgPath = @"C:\ProgramData\ssh\sshd_config";
-        string adminKeysPath = @"C:\ProgramData\ssh\administrators_authorized_keys";
-        string userKeysPath = @"C:\Users\alice\.ssh\authorized_keys";
+        string sshdExe = Path.Combine(@"C:\Windows", "System32", "OpenSSH", "sshd.exe");
+        string cfgPath = Path.Combine(@"C:\ProgramData", "ssh", "sshd_config");
+        string adminKeysPath = Path.Combine(@"C:\ProgramData", "ssh", "administrators_authorized_keys");
+        string userKeysPath = Path.Combine(@"C:\Users\alice", ".ssh", "authorized_keys");
 
         // Admin user with running sshd and Match Group administrators.
         LocalSshServerService adminSvc = new(
@@ -182,5 +182,26 @@ public sealed class LocalSshServerTests
         Assert.True(status.Config.EffectivePort > 0);
         Assert.NotEmpty(status.ActiveAuthorizedKeysPath);
         Assert.NotEmpty(status.SummaryText);
+    }
+
+    [Fact]
+    public void LocalSshServerService_NonWindowsPlatform_ReturnsGracefulUnsupportedStatus()
+    {
+        LocalSshServerService unixSvc = new(
+            fileExists: _ => false,
+            readAllText: _ => throw new InvalidOperationException("Should not read Windows sshd_config on Unix."),
+            queryService: _ => throw new InvalidOperationException("Should not query Windows SCM on Unix."),
+            getIdentity: () => new LocalUserIdentityInfo("dev", null, IsLocalAdministrator: false),
+            programDataPath: "/etc",
+            userProfilePath: "/home/dev",
+            sshdCandidatePaths: [],
+            isSupported: false);
+
+        Assert.False(unixSvc.IsSupported);
+        LocalSshServerStatus status = unixSvc.Inspect();
+        Assert.False(status.IsOpenSshServerInstalled);
+        Assert.False(status.IsReadyForSystemHosting);
+        Assert.Equal(Path.Combine("/home/dev", ".ssh", "authorized_keys"), status.ActiveAuthorizedKeysPath);
+        Assert.Contains("Windows-only", status.SummaryText, StringComparison.OrdinalIgnoreCase);
     }
 }

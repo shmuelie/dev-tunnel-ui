@@ -164,6 +164,18 @@ internal static class SettingsFilePatcher
         try
         {
             File.WriteAllText(tempPath, content, Utf8NoBom);
+            if (!OperatingSystem.IsWindows())
+            {
+                try
+                {
+                    File.SetUnixFileMode(tempPath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
+                {
+                    // Best-effort POSIX 0600 permission hardening.
+                }
+            }
+
             File.Move(tempPath, fullPath, overwrite: true);
         }
         finally
@@ -182,9 +194,12 @@ internal static class SettingsFilePatcher
         }
     }
 
-    private static string BuildMutexName(string normalizedPath)
+    internal static string BuildMutexName(string normalizedPath)
     {
         byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(normalizedPath.ToUpperInvariant()));
-        return $"Local\\DevTunnelUi.Dsc.{Convert.ToHexString(hash)[..24]}";
+        string suffix = Convert.ToHexString(hash)[..24];
+        return OperatingSystem.IsWindows()
+            ? $"Local\\DevTunnelUi.Dsc.{suffix}"
+            : $"DevTunnelUi.Dsc.{suffix}";
     }
 }

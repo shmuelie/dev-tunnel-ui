@@ -1,6 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
+    <Platforms>x64;arm64</Platforms>
+    <PlatformTarget Condition="'$(Platform)' == 'arm64' or '$(Platform)' == 'ARM64'">arm64</PlatformTarget>
+    <PlatformTarget Condition="'$(Platform)' != 'arm64' and '$(Platform)' != 'ARM64'">x64</PlatformTarget>
     <OutputType>WinExe</OutputType>
     <UseWinUI>true</UseWinUI>
     <EnableMsixTooling>true</EnableMsixTooling>

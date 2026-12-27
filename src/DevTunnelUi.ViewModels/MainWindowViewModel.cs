@@ -23,6 +23,7 @@ public sealed partial class MainWindowViewModel
     private readonly IMessenger messenger;
     private readonly IAppSettingsStore? settingsStore;
     private readonly IDtsshService dtsshService;
+    private readonly string idleSessionBadgeText;
 
     private (bool IsSignedIn, string? Username, DevTunnelEnvironment Environment) lastSessionState;
 
@@ -32,7 +33,8 @@ public sealed partial class MainWindowViewModel
         IUiDispatcher dispatcher,
         IMessenger messenger,
         IAppSettingsStore? settingsStore = null,
-        IDtsshService? dtsshService = null)
+        IDtsshService? dtsshService = null,
+        IAppInfoProvider? appInfo = null)
     {
         this.authService = authService;
         this.sessionManager = sessionManager;
@@ -40,12 +42,13 @@ public sealed partial class MainWindowViewModel
         this.messenger = messenger;
         this.settingsStore = settingsStore;
         this.dtsshService = dtsshService ?? new DtsshService();
+        idleSessionBadgeText = appInfo?.IdleSessionBadgeText ?? "Idle — ready in tray";
 
         AccountStatusText = "Checking sign-in...";
         EnvironmentBadgeText = FormatEnvironmentBadge(authService.CurrentEnvironment);
         IsOnline = true;
         NetworkStatusText = "Online";
-        SessionBadgeText = "Idle — ready in tray";
+        SessionBadgeText = idleSessionBadgeText;
         SelectedNavTag = "tunnels";
         BannerTitle = string.Empty;
         BannerMessage = string.Empty;
@@ -205,7 +208,7 @@ public sealed partial class MainWindowViewModel
         int clients = sessionManager.ActiveClientCount;
         SessionBadgeText = (hosts, clients) switch
         {
-            (0, 0) => "Idle — ready in tray",
+            (0, 0) => idleSessionBadgeText,
             (> 0, 0) => $"Hosting {hosts} tunnel(s)",
             (0, > 0) => $"Connected to {clients} tunnel(s)",
             _ => $"{hosts} hosted · {clients} connected",

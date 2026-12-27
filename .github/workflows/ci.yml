@@ -15,8 +15,22 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
-    runs-on: windows-latest
+  test-matrix:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            name: Windows
+            build_args: -p:Platform=x64
+          - os: ubuntu-latest
+            name: Linux
+            build_args: ""
+          - os: macos-latest
+            name: macOS
+            build_args: ""
+    name: Test (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
 
     steps:
       - name: Checkout
@@ -29,20 +43,33 @@ jobs:
 
       - name: Build unit tests
         shell: pwsh
-        run: dotnet build tests\DevTunnelUi.Tests\DevTunnelUi.Tests.csproj -p:Platform=x64 -c Release
+        run: dotnet build tests/DevTunnelUi.Tests/DevTunnelUi.Tests.csproj ${{ matrix.build_args }} -c Release
 
-      - name: Run unit tests (Core + ViewModels + Dialog Validation)
+      - name: Run unit tests (Core + ViewModels + DSC + Dialog Validation)
         shell: pwsh
-        run: dotnet test tests\DevTunnelUi.Tests\DevTunnelUi.Tests.csproj --no-build -p:Platform=x64 -c Release --logger "trx;LogFilePrefix=unit-tests" --results-directory TestResults
+        run: dotnet test tests/DevTunnelUi.Tests/DevTunnelUi.Tests.csproj --no-build ${{ matrix.build_args }} -c Release --logger "trx;LogFilePrefix=unit-tests-${{ matrix.name }}" --results-directory TestResults
 
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: unit-test-results
-          path: TestResults/unit-tests*.trx
+          name: unit-test-results-${{ matrix.name }}
+          path: TestResults/unit-tests-*.trx
           if-no-files-found: warn
           retention-days: 14
+
+  test:
+    needs: test-matrix
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify cross-platform test matrix
+        shell: bash
+        run: |
+          if [ "${{ needs.test-matrix.result }}" != "success" ]; then
+            echo "Cross-platform test matrix did not succeed (result: ${{ needs.test-matrix.result }})."
+            exit 1
+          fi
 
   store-validation:
     runs-on: windows-latest

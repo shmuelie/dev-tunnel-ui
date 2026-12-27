@@ -16,9 +16,14 @@ public static class ServiceCollectionExtensions
         DevTunnelsJsonAotInitializer.EnsureInitialized();
         services.AddSingleton<TraceSourceRingBuffer>();
         services.AddSingleton<TokenCachePathResolver>();
+        services.AddSingleton<ITokenSecretStore>(_ => PlatformTokenSecretStore.Shared);
         services.AddSingleton<IAppSettingsStore, JsonAppSettingsStore>();
         services.AddSingleton<IWindowHandleProvider, NullWindowHandleProvider>();
-        services.AddSingleton<IDevTunnelAuthService, DevTunnelAuthService>();
+        services.AddSingleton<IDevTunnelAuthService>(sp => new DevTunnelAuthService(
+            sp.GetRequiredService<IWindowHandleProvider>(),
+            sp.GetRequiredService<TokenCachePathResolver>(),
+            sp.GetRequiredService<TraceSourceRingBuffer>(),
+            secretStore: sp.GetRequiredService<ITokenSecretStore>()));
         services.AddSingleton<ITunnelManagementClientFactory, TunnelManagementClientFactory>();
         services.AddSingleton<IDevTunnelManagementService, DevTunnelManagementService>();
         services.AddSingleton<ITunnelConnectionFactory, TunnelConnectionFactory>();

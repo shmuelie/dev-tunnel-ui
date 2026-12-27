@@ -557,7 +557,7 @@ internal static class DemoScreenshotHarness
             return Task.CompletedTask;
         }
 
-        public void Configure(DevTunnelEnvironment environment, bool shareCliTokenCache) { }
+        public void Configure(DevTunnelEnvironment environment, bool shareCliTokenCache, bool allowPlaintextTokenCache = false) { }
     }
 
     private sealed class DemoManagementService : IDevTunnelManagementService

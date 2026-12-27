@@ -1,6 +1,4 @@
 using System.Net.Http.Headers;
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using DevTunnelUi.Core.Models;
@@ -51,10 +49,12 @@ internal sealed partial class GitHubAuthJsonContext : JsonSerializerContext;
 internal sealed class GitHubDeviceFlowClient
 {
     private readonly HttpClient httpClient;
+    private readonly ITokenSecretStore secretStore;
 
-    public GitHubDeviceFlowClient(HttpClient? httpClient = null)
+    public GitHubDeviceFlowClient(HttpClient? httpClient = null, ITokenSecretStore? secretStore = null)
     {
         this.httpClient = httpClient ?? new HttpClient();
+        this.secretStore = secretStore ?? PlatformTokenSecretStore.Shared;
     }
 
     public async Task<CachedGitHubToken> SignInAsync(
@@ -165,17 +165,16 @@ internal sealed class GitHubDeviceFlowClient
         return "GitHub User";
     }
 
-    public static CachedGitHubToken? TryLoadProtected(string filePath)
+    public CachedGitHubToken? TryLoadToken(string filePath, bool allowPlaintextFallback = false)
     {
-        if (!File.Exists(filePath))
-        {
-            return null;
-        }
-
         try
         {
-            byte[] encrypted = File.ReadAllBytes(filePath);
-            byte[] plaintext = ProtectedData.Unprotect(encrypted, null, DataProtectionScope.CurrentUser);
+            byte[]? plaintext = secretStore.TryRead(filePath, allowPlaintextFallback);
+            if (plaintext is null || plaintext.Length == 0)
+            {
+                return null;
+            }
+
             return JsonSerializer.Deserialize(plaintext, GitHubAuthJsonContext.Default.CachedGitHubToken);
         }
         catch
@@ -184,24 +183,11 @@ internal sealed class GitHubDeviceFlowClient
         }
     }
 
-    public static void SaveProtected(string filePath, CachedGitHubToken token)
+    public void SaveToken(string filePath, CachedGitHubToken token, bool allowPlaintextFallback = false)
     {
-        string? dir = Path.GetDirectoryName(filePath);
-        if (!string.IsNullOrWhiteSpace(dir))
-        {
-            Directory.CreateDirectory(dir);
-        }
-
         byte[] plaintext = JsonSerializer.SerializeToUtf8Bytes(token, GitHubAuthJsonContext.Default.CachedGitHubToken);
-        byte[] encrypted = ProtectedData.Protect(plaintext, null, DataProtectionScope.CurrentUser);
-        File.WriteAllBytes(filePath, encrypted);
+        secretStore.Write(filePath, plaintext, allowPlaintextFallback);
     }
 
-    public static void DeleteProtected(string filePath)
-    {
-        if (File.Exists(filePath))
-        {
-            File.Delete(filePath);
-        }
-    }
+    public void DeleteToken(string filePath) => secretStore.Delete(filePath);
 }

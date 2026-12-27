@@ -1,9 +1,11 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net.Http.Headers;
 using System.Reflection;
 using DevTunnelUi.Core.Abstractions;
 using DevTunnelUi.Core.Diagnostics;
 using DevTunnelUi.Core.Models;
+using DevTunnelUi.Core.Settings;
 using Microsoft.DevTunnels.Management;
 using Microsoft.Identity.Client;
 using Microsoft.Identity.Client.Broker;
@@ -14,7 +16,7 @@ namespace DevTunnelUi.Core.Auth;
 public sealed class DevTunnelAuthService : IDevTunnelAuthService
 {
     /// <summary>
-    /// Same Entra public client ID used by devtunnel.exe so MSAL DPAPI caches interoperate seamlessly.
+    /// Same Entra public client ID used by devtunnel CLI so MSAL caches interoperate seamlessly.
     /// </summary>
     public const string DefaultEntraClientAppId = "c0df98ca-23b4-4bce-bb9f-72039b28d3a5";
 
@@ -23,8 +25,12 @@ public sealed class DevTunnelAuthService : IDevTunnelAuthService
     private readonly IWindowHandleProvider windowHandleProvider;
     private readonly TokenCachePathResolver pathResolver;
     private readonly TraceSourceRingBuffer traceBuffer;
+    private readonly ITokenSecretStore secretStore;
     private readonly GitHubDeviceFlowClient gitHubClient;
+    private readonly Func<bool> isHeadlessSession;
     private readonly SemaphoreSlim authGate = new(1, 1);
+    private readonly ConcurrentDictionary<string, byte[]> inMemoryMsalCaches = new(StringComparer.Ordinal);
+    private readonly Lock fallbackMsalCacheLock = new();
 
     private string? directAccessToken;
 
@@ -32,31 +38,43 @@ public sealed class DevTunnelAuthService : IDevTunnelAuthService
         IWindowHandleProvider windowHandleProvider,
         TokenCachePathResolver pathResolver,
         TraceSourceRingBuffer traceBuffer,
-        HttpClient? gitHubHttpClient = null)
+        HttpClient? gitHubHttpClient = null,
+        ITokenSecretStore? secretStore = null,
+        Func<bool>? isHeadlessSession = null)
     {
         this.windowHandleProvider = windowHandleProvider;
         this.pathResolver = pathResolver;
         this.traceBuffer = traceBuffer;
-        gitHubClient = new GitHubDeviceFlowClient(gitHubHttpClient);
+        this.secretStore = secretStore ?? PlatformTokenSecretStore.Shared;
+        gitHubClient = new GitHubDeviceFlowClient(gitHubHttpClient, this.secretStore);
+        this.isHeadlessSession = isHeadlessSession ?? HeadlessEnvironmentDetector.IsHeadlessOrSshSession;
     }
 
     public AccountInfo CurrentAccount { get; private set; } = AccountInfo.SignedOut;
     public DevTunnelEnvironment CurrentEnvironment { get; private set; } = DevTunnelEnvironment.Production;
     public bool ShareCliTokenCache { get; private set; } = true;
+    public bool AllowPlaintextTokenCache { get; private set; }
+    public string? TokenCacheStatusNotice { get; private set; }
 
     public event EventHandler<AccountInfo>? AccountChanged;
 
-    public void Configure(DevTunnelEnvironment environment, bool shareCliTokenCache)
+    public void Configure(
+        DevTunnelEnvironment environment,
+        bool shareCliTokenCache,
+        bool allowPlaintextTokenCache = false)
     {
-        bool changed = CurrentEnvironment != environment || ShareCliTokenCache != shareCliTokenCache;
+        bool changed = CurrentEnvironment != environment
+            || ShareCliTokenCache != shareCliTokenCache
+            || AllowPlaintextTokenCache != allowPlaintextTokenCache;
         CurrentEnvironment = environment;
         ShareCliTokenCache = shareCliTokenCache;
+        AllowPlaintextTokenCache = allowPlaintextTokenCache;
         if (changed)
         {
             traceBuffer.Log(
                 TraceEventType.Information,
                 "Auth",
-                $"Configured environment={environment.ToCliName()}, shareCliCache={shareCliTokenCache}");
+                $"Configured environment={environment.ToCliName()}, shareCliCache={shareCliTokenCache}, allowPlaintextCache={allowPlaintextTokenCache}");
         }
     }
 
@@ -72,11 +90,12 @@ public sealed class DevTunnelAuthService : IDevTunnelAuthService
                 return direct;
             }
 
-            // 1. Check cached GitHub token (app-owned DPAPI file).
+            // 1. Check cached GitHub token (OS secret store or session fallback).
             string ghPath = pathResolver.GetGitHubTokenFilePath(CurrentEnvironment);
-            CachedGitHubToken? cachedGitHub = GitHubDeviceFlowClient.TryLoadProtected(ghPath);
+            CachedGitHubToken? cachedGitHub = gitHubClient.TryLoadToken(ghPath, AllowPlaintextTokenCache);
             if (cachedGitHub is not null && !string.IsNullOrWhiteSpace(cachedGitHub.AccessToken))
             {
+                TokenCacheStatusNotice = secretStore.StatusNotice;
                 AccountInfo ghAccount = new()
                 {
                     Provider = AuthProviderKind.GitHub,
@@ -89,18 +108,17 @@ public sealed class DevTunnelAuthService : IDevTunnelAuthService
                 return ghAccount;
             }
 
-            // 2. Check MSAL DPAPI cache (matches devtunnel.exe: non-broker first, then WAM broker).
+            // 2. Check MSAL cache (non-broker first, then WAM broker on Windows).
             string cachePath = pathResolver.GetMsalCacheFilePath(CurrentEnvironment, "microsoft", ShareCliTokenCache);
             string[] scopes = CurrentEnvironment.GetEntraScopes();
             IPublicClientApplication app = BuildEntraClientApp(enableBroker: false);
-            MsalCacheHelper cacheHelper = await CreateMsalCacheHelperAsync(cachePath).ConfigureAwait(false);
-            cacheHelper.RegisterCache(app.UserTokenCache);
+            MsalCacheHelper? cacheHelper = await RegisterMsalCacheAsync(app, cachePath).ConfigureAwait(false);
 
             IAccount? account = (await app.GetAccountsAsync().ConfigureAwait(false)).FirstOrDefault();
-            if (account is null)
+            if (account is null && OperatingSystem.IsWindows())
             {
                 app = BuildEntraClientApp(enableBroker: true);
-                cacheHelper.RegisterCache(app.UserTokenCache);
+                RegisterResolvedMsalCache(app, cacheHelper, cachePath);
                 account = (await app.GetAccountsAsync().ConfigureAwait(false)).FirstOrDefault();
             }
 
@@ -172,19 +190,43 @@ public sealed class DevTunnelAuthService : IDevTunnelAuthService
         try
         {
             directAccessToken = null;
-            GitHubDeviceFlowClient.DeleteProtected(pathResolver.GetGitHubTokenFilePath(CurrentEnvironment));
+            gitHubClient.DeleteToken(pathResolver.GetGitHubTokenFilePath(CurrentEnvironment));
 
             string cachePath = pathResolver.GetMsalCacheFilePath(CurrentEnvironment, "microsoft", ShareCliTokenCache);
             string[] scopes = CurrentEnvironment.GetEntraScopes();
-            MsalCacheHelper cacheHelper = await CreateMsalCacheHelperAsync(cachePath).ConfigureAwait(false);
+            bool headless = isHeadlessSession();
+            bool effectivePreferDeviceCode = preferDeviceCode || headless;
+
+            if (!preferDeviceCode && headless)
+            {
+                traceBuffer.Log(TraceEventType.Information, "Auth", "Headless or SSH session detected; defaulting Microsoft sign-in to device-code flow.");
+            }
+
+            MsalCacheHelper? cacheHelper = null;
+            bool cacheHelperInitialized = false;
+
+            async Task<MsalCacheHelper?> EnsureAndRegisterCacheAsync(IPublicClientApplication targetApp)
+            {
+                if (!cacheHelperInitialized)
+                {
+                    cacheHelper = await RegisterMsalCacheAsync(targetApp, cachePath).ConfigureAwait(false);
+                    cacheHelperInitialized = true;
+                }
+                else
+                {
+                    RegisterResolvedMsalCache(targetApp, cacheHelper, cachePath);
+                }
+
+                return cacheHelper;
+            }
 
             AuthenticationResult? authResult = null;
-            if (!preferDeviceCode)
+            if (!effectivePreferDeviceCode)
             {
-                nint hwnd = windowHandleProvider.GetWindowHandle();
-                bool useBroker = hwnd != nint.Zero;
+                nint hwnd = OperatingSystem.IsWindows() ? windowHandleProvider.GetWindowHandle() : nint.Zero;
+                bool useBroker = OperatingSystem.IsWindows() && hwnd != nint.Zero;
                 IPublicClientApplication app = BuildEntraClientApp(enableBroker: useBroker);
-                cacheHelper.RegisterCache(app.UserTokenCache);
+                await EnsureAndRegisterCacheAsync(app).ConfigureAwait(false);
 
                 try
                 {
@@ -210,7 +252,7 @@ public sealed class DevTunnelAuthService : IDevTunnelAuthService
                     {
                         // Retry with system browser (non-broker) before falling back to device code.
                         IPublicClientApplication browserApp = BuildEntraClientApp(enableBroker: false);
-                        cacheHelper.RegisterCache(browserApp.UserTokenCache);
+                        await EnsureAndRegisterCacheAsync(browserApp).ConfigureAwait(false);
                         try
                         {
                             authResult = await browserApp
@@ -242,7 +284,7 @@ public sealed class DevTunnelAuthService : IDevTunnelAuthService
                 }
 
                 IPublicClientApplication dcApp = BuildEntraClientApp(enableBroker: false);
-                cacheHelper.RegisterCache(dcApp.UserTokenCache);
+                await EnsureAndRegisterCacheAsync(dcApp).ConfigureAwait(false);
                 authResult = await dcApp
                     .AcquireTokenWithDeviceCode(scopes, async dc =>
                     {
@@ -282,7 +324,8 @@ public sealed class DevTunnelAuthService : IDevTunnelAuthService
                 .ConfigureAwait(false);
 
             string ghPath = pathResolver.GetGitHubTokenFilePath(CurrentEnvironment);
-            GitHubDeviceFlowClient.SaveProtected(ghPath, token);
+            gitHubClient.SaveToken(ghPath, token, AllowPlaintextTokenCache);
+            TokenCacheStatusNotice = secretStore.StatusNotice;
 
             AccountInfo account = new()
             {
@@ -323,22 +366,51 @@ public sealed class DevTunnelAuthService : IDevTunnelAuthService
             directAccessToken = null;
 
             string ghPath = pathResolver.GetGitHubTokenFilePath(CurrentEnvironment);
-            GitHubDeviceFlowClient.DeleteProtected(ghPath);
+            gitHubClient.DeleteToken(ghPath);
 
             string cachePath = pathResolver.GetMsalCacheFilePath(CurrentEnvironment, "microsoft", ShareCliTokenCache);
-            MsalCacheHelper cacheHelper = await CreateMsalCacheHelperAsync(cachePath).ConfigureAwait(false);
+            bool[] brokerModes = OperatingSystem.IsWindows() ? [false, true] : [false];
 
-            foreach (bool broker in new[] { false, true })
+            MsalCacheHelper? cacheHelper = null;
+            bool cacheHelperInitialized = false;
+
+            foreach (bool broker in brokerModes)
             {
                 IPublicClientApplication app = BuildEntraClientApp(enableBroker: broker);
-                cacheHelper.RegisterCache(app.UserTokenCache);
+                if (!cacheHelperInitialized)
+                {
+                    cacheHelper = await RegisterMsalCacheAsync(app, cachePath).ConfigureAwait(false);
+                    cacheHelperInitialized = true;
+                }
+                else
+                {
+                    RegisterResolvedMsalCache(app, cacheHelper, cachePath);
+                }
+
                 foreach (IAccount account in await app.GetAccountsAsync().ConfigureAwait(false))
                 {
                     await app.RemoveAsync(account).ConfigureAwait(false);
                 }
             }
 
-            cacheHelper.SaveUnencryptedTokenCache([]);
+            if (cacheHelper is not null)
+            {
+                cacheHelper.SaveUnencryptedTokenCache([]);
+            }
+
+            inMemoryMsalCaches.TryRemove(cachePath, out _);
+            if (!OperatingSystem.IsWindows() && File.Exists(cachePath))
+            {
+                try
+                {
+                    File.Delete(cachePath);
+                }
+                catch
+                {
+                    // Best-effort cleanup of fallback cache file.
+                }
+            }
+
             SetAccount(AccountInfo.SignedOut with { TokenCachePath = cachePath });
             traceBuffer.Log(TraceEventType.Information, "Auth", "Signed out and cleared token cache.");
         }
@@ -427,30 +499,142 @@ public sealed class DevTunnelAuthService : IDevTunnelAuthService
                 }
             });
 
-        builder = builder.WithParentActivityOrWindow(() => windowHandleProvider.GetWindowHandle());
-
-        if (enableBroker)
+        if (OperatingSystem.IsWindows())
         {
-            BrokerOptions brokerOptions = new(BrokerOptions.OperatingSystems.Windows)
+            builder = builder.WithParentActivityOrWindow(() => windowHandleProvider.GetWindowHandle());
+
+            if (enableBroker)
             {
-                Title = "Dev Tunnels",
-                ListOperatingSystemAccounts = false,
-            };
-            builder = builder.WithBroker(brokerOptions);
+                BrokerOptions brokerOptions = new(BrokerOptions.OperatingSystems.Windows)
+                {
+                    Title = "Dev Tunnels",
+                    ListOperatingSystemAccounts = false,
+                };
+                builder = builder.WithBroker(brokerOptions);
+            }
         }
 
         return builder.Build();
     }
 
-    private static async Task<MsalCacheHelper> CreateMsalCacheHelperAsync(string cacheFilePath)
+    private async Task<MsalCacheHelper?> RegisterMsalCacheAsync(IPublicClientApplication app, string cacheFilePath)
+    {
+        MsalCacheHelper? helper = await TryCreateOsMsalCacheHelperAsync(cacheFilePath).ConfigureAwait(false);
+        RegisterResolvedMsalCache(app, helper, cacheFilePath);
+        return helper;
+    }
+
+    private void RegisterResolvedMsalCache(IPublicClientApplication app, MsalCacheHelper? cacheHelper, string cacheFilePath)
+    {
+        if (cacheHelper is not null)
+        {
+            cacheHelper.RegisterCache(app.UserTokenCache);
+            return;
+        }
+
+        RegisterFallbackMsalCache(app.UserTokenCache, cacheFilePath);
+    }
+
+    private async Task<MsalCacheHelper?> TryCreateOsMsalCacheHelperAsync(string cacheFilePath)
     {
         string directory = Path.GetDirectoryName(cacheFilePath)
             ?? throw new InvalidOperationException("Invalid token cache path.");
         string fileName = Path.GetFileName(cacheFilePath);
-        Directory.CreateDirectory(directory);
+        SecureFileIO.EnsureDirectory(directory, restrictPermissions: !OperatingSystem.IsWindows());
 
-        StorageCreationProperties storageProperties = new StorageCreationPropertiesBuilder(fileName, directory).Build();
-        return await MsalCacheHelper.CreateAsync(storageProperties).ConfigureAwait(false);
+        StorageCreationPropertiesBuilder builder = new(fileName, directory);
+
+        if (OperatingSystem.IsMacOS())
+        {
+            builder = builder.WithMacKeyChain(
+                serviceName: ShareCliTokenCache ? "Microsoft.DevTunnels" : "DevTunnelUi",
+                accountName: fileName);
+        }
+        else if (OperatingSystem.IsLinux())
+        {
+            builder = builder.WithLinuxKeyring(
+                schemaName: ShareCliTokenCache ? "com.microsoft.devtunnels.tokencache" : "com.shmuelie.devtunnelui.tokencache",
+                collection: MsalCacheHelper.LinuxKeyRingDefaultCollection,
+                secretLabel: "DevTunnel UI MSAL token cache",
+                attribute1: new KeyValuePair<string, string>("Version", "1"),
+                attribute2: new KeyValuePair<string, string>("ProductGroup", ShareCliTokenCache ? "DevTunnels" : "DevTunnelUi"));
+        }
+
+        StorageCreationProperties storageProperties = builder.Build();
+
+        if (OperatingSystem.IsWindows())
+        {
+            TokenCacheStatusNotice = null;
+            return await MsalCacheHelper.CreateAsync(storageProperties).ConfigureAwait(false);
+        }
+
+        try
+        {
+            MsalCacheHelper helper = await MsalCacheHelper.CreateAsync(storageProperties).ConfigureAwait(false);
+            helper.VerifyPersistence();
+            TokenCacheStatusNotice = null;
+            return helper;
+        }
+        catch (Exception ex) when (ex is MsalCachePersistenceException or PlatformNotSupportedException or DllNotFoundException or UnauthorizedAccessException)
+        {
+            TokenCacheStatusNotice = AllowPlaintextTokenCache
+                ? $"OS keyring unavailable ({ex.Message}); persisting token cache in a 0600 file at {cacheFilePath} (explicitly enabled)."
+                : PlatformTokenSecretStore.InMemoryFallbackNotice;
+            traceBuffer.Log(TraceEventType.Warning, "Auth", TokenCacheStatusNotice);
+            return null;
+        }
+    }
+
+    private void RegisterFallbackMsalCache(ITokenCache tokenCache, string cacheFilePath)
+    {
+        tokenCache.SetBeforeAccess(args =>
+        {
+            lock (fallbackMsalCacheLock)
+            {
+                if (inMemoryMsalCaches.TryGetValue(cacheFilePath, out byte[]? cached))
+                {
+                    args.TokenCache.DeserializeMsalV3(cached);
+                    return;
+                }
+
+                if (AllowPlaintextTokenCache && File.Exists(cacheFilePath))
+                {
+                    try
+                    {
+                        byte[] diskBytes = File.ReadAllBytes(cacheFilePath);
+                        inMemoryMsalCaches[cacheFilePath] = diskBytes;
+                        args.TokenCache.DeserializeMsalV3(diskBytes);
+                    }
+                    catch (Exception ex)
+                    {
+                        traceBuffer.Log(TraceEventType.Warning, "Auth", $"Failed to read opted-in token cache file '{cacheFilePath}': {ex.Message}");
+                    }
+                }
+            }
+        });
+
+        tokenCache.SetAfterAccess(args =>
+        {
+            if (!args.HasStateChanged)
+            {
+                return;
+            }
+
+            lock (fallbackMsalCacheLock)
+            {
+                byte[] serialized = args.TokenCache.SerializeMsalV3();
+                inMemoryMsalCaches[cacheFilePath] = serialized;
+
+                if (AllowPlaintextTokenCache)
+                {
+                    SecureFileIO.WriteAllBytesAtomic(
+                        cacheFilePath,
+                        serialized,
+                        restrictPermissions: true,
+                        restrictNewDirectoryPermissions: true);
+                }
+            }
+        });
     }
 
     private static AccountInfo ToMicrosoftAccount(AuthenticationResult result, string cachePath) => new()

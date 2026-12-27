@@ -57,7 +57,7 @@ public static class Program
             DevTunnelAuthService authService = new(new NullWindowHandleProvider(), cachePaths, traceBuffer);
             bool allowNonProd = DevTunnelEnvironmentPolicy.AreNonProductionEnvironmentsEnabled();
             DevTunnelEnvironment effectiveEnvironment = DevTunnelEnvironmentPolicy.Normalize(settings.Environment, allowNonProd);
-            authService.Configure(effectiveEnvironment, settings.ShareCliTokenCache);
+            authService.Configure(effectiveEnvironment, settings.ShareCliTokenCache, settings.AllowPlaintextTokenCache);
 
             if (string.IsNullOrWhiteSpace(options.AccessToken))
             {

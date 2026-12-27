@@ -90,7 +90,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         StartupStatusText = "Windows Startup Task: Checking...";
         SettingsFilePath = $"Settings file: {settingsStore.FilePath}";
         AppVersionText = $"Version {this.appInfo.AppVersion}";
-        AboutDescription = "Native WinUI 3 companion built directly on the official Microsoft.DevTunnels .NET SDK.";
+        AboutDescription = this.appInfo.AboutDescription;
+        TokenCacheStatusNotice = authService.TokenCacheStatusNotice ?? string.Empty;
         DtsshExecutablePath = string.Empty;
         DtsshConnectTimeoutText = string.Empty;
         DtsshStatusText = string.Empty;
@@ -143,6 +144,12 @@ public sealed partial class SettingsViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(ShowDtsshCacheHint))]
     public partial bool ShareCliTokenCache { get; set; }
 
+    [ObservableProperty]
+    public partial bool AllowPlaintextTokenCache { get; set; }
+
+    [ObservableProperty]
+    public partial string TokenCacheStatusNotice { get; set; }
+
     public bool ShowDtsshCacheHint => !ShareCliTokenCache && ActiveDtsshSource != DtsshSourceKind.Bundled;
 
     [ObservableProperty]
@@ -188,6 +195,8 @@ public sealed partial class SettingsViewModel : ObservableObject
             EnableToastNotifications = s.EnableToastNotifications;
             AutoReconnect = s.AutoReconnect;
             ShareCliTokenCache = s.ShareCliTokenCache;
+            AllowPlaintextTokenCache = s.AllowPlaintextTokenCache;
+            TokenCacheStatusNotice = authService.TokenCacheStatusNotice ?? string.Empty;
             DtsshExecutablePath = s.DtsshExecutablePath ?? string.Empty;
             DtsshConnectTimeoutText = s.DtsshConnectTimeoutSeconds?.ToString() ?? string.Empty;
             SettingsFilePath = $"Settings file: {settingsStore.FilePath}";
@@ -266,6 +275,14 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
     }
 
+    partial void OnAllowPlaintextTokenCacheChanged(bool value)
+    {
+        if (!isLoading)
+        {
+            _ = RunSettingOperationAsync(() => ApplyAllowPlaintextTokenCacheAsync(value), "Failed to update token cache fallback setting");
+        }
+    }
+
     partial void OnSelectedThemeIndexChanged(int value)
     {
         if (!isLoading && value >= 0 && value < ThemeChoices.Count)
@@ -302,13 +319,29 @@ public sealed partial class SettingsViewModel : ObservableObject
     public async Task ApplyShareCliCacheAsync(bool share)
     {
         await PersistTogglesAsync();
-        authService.Configure(settingsStore.Current.Environment, share);
+        authService.Configure(settingsStore.Current.Environment, share, AllowPlaintextTokenCache);
         await authService.RefreshCurrentAccountAsync();
+        TokenCacheStatusNotice = authService.TokenCacheStatusNotice ?? string.Empty;
+        string sharedMsg = OperatingSystem.IsWindows()
+            ? "Sharing DPAPI token cache with devtunnel.exe CLI."
+            : "Sharing token cache directory with devtunnel CLI.";
         messenger.Send(new BannerMessage(
             "Token cache updated",
-            share
-                ? "Sharing DPAPI token cache with devtunnel.exe CLI."
-                : "Using isolated DevTunnel UI token cache.",
+            share ? sharedMsg : "Using isolated DevTunnel UI token cache.",
+            BannerSeverity.Informational));
+    }
+
+    public async Task ApplyAllowPlaintextTokenCacheAsync(bool allowPlaintext)
+    {
+        await PersistTogglesAsync();
+        authService.Configure(settingsStore.Current.Environment, ShareCliTokenCache, allowPlaintext);
+        await authService.RefreshCurrentAccountAsync();
+        TokenCacheStatusNotice = authService.TokenCacheStatusNotice ?? string.Empty;
+        messenger.Send(new BannerMessage(
+            "Token cache fallback updated",
+            allowPlaintext
+                ? "Headless plaintext 0600 token file fallback enabled when OS keyring is unavailable."
+                : "Headless sessions without an OS keyring will keep tokens in memory only.",
             BannerSeverity.Informational));
     }
 
@@ -343,6 +376,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             EnableToastNotifications = EnableToastNotifications,
             AutoReconnect = AutoReconnect,
             ShareCliTokenCache = ShareCliTokenCache,
+            AllowPlaintextTokenCache = AllowPlaintextTokenCache,
             DefaultPortProtocol = protocol,
             DtsshExecutablePath = dtsshPath,
             DtsshConnectTimeoutSeconds = timeout,
