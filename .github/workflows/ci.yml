@@ -71,6 +71,65 @@ jobs:
             exit 1
           fi
 
+  tui-build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            name: Windows x64
+            rid: win-x64
+            exe: devtunnel-ui.exe
+          - os: ubuntu-latest
+            name: Linux x64
+            rid: linux-x64
+            exe: devtunnel-ui
+          - os: macos-latest
+            name: macOS arm64
+            rid: osx-arm64
+            exe: devtunnel-ui
+    name: TUI Build & Native AOT (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Ensure Linux Native AOT prerequisites
+        if: runner.os == 'Linux'
+        shell: bash
+        run: sudo apt-get update && sudo apt-get install -y clang zlib1g-dev
+
+      - name: Pack .NET global tool (DevTunnelUi.Tui)
+        if: matrix.rid == 'linux-x64'
+        shell: pwsh
+        run: dotnet pack src/DevTunnelUi.Tui/DevTunnelUi.Tui.csproj -c Release -o out/nupkg
+
+      - name: Publish Native AOT TUI (${{ matrix.rid }})
+        shell: pwsh
+        run: dotnet publish src/DevTunnelUi.Tui/DevTunnelUi.Tui.csproj -c Release -r ${{ matrix.rid }} -p:PublishAot=true -o out/tui/${{ matrix.rid }}
+
+      - name: Smoke-test Native AOT TUI binary (${{ matrix.rid }})
+        shell: pwsh
+        run: |
+          Set-StrictMode -Version Latest
+          $ErrorActionPreference = 'Stop'
+          $bin = Join-Path "out/tui/${{ matrix.rid }}" "${{ matrix.exe }}"
+          if (-not (Test-Path -LiteralPath $bin -PathType Leaf)) {
+            throw "Published TUI binary not found at '$bin'."
+          }
+          & $bin --version
+          if ($LASTEXITCODE -ne 0) { throw "--version failed with exit code $LASTEXITCODE" }
+          & $bin --help | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "--help failed with exit code $LASTEXITCODE" }
+          & $bin ssh-proxy --help 2>&1 | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "ssh-proxy --help failed with exit code $LASTEXITCODE" }
+
   store-validation:
     runs-on: windows-latest
 

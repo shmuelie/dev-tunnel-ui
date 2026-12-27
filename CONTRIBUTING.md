@@ -4,9 +4,8 @@ Thank you for your interest in contributing to **DevTunnel UI**!
 
 ## Prerequisites
 
-- Windows 10 (19041+) or Windows 11
-- [.NET 10 SDK](https://dotnet.microsoft.com/) (pinned in `global.json`)
-- Visual Studio 2026 (MSBuild 18) with the components listed in `.vsconfig`:
+- **Cross-platform (`Core`, `ViewModels`, `Tui`, `Dsc`, `Tests`):** [.NET 10 SDK](https://dotnet.microsoft.com/) (pinned in `global.json`) on Windows, macOS, or Linux (plus `clang` and `zlib1g-dev` on Linux for Native AOT publishing).
+- **Windows WinUI 3 MSIX App (`DevTunnelUi.App`):** Windows 10 (19041+) or Windows 11 and Visual Studio 2026 (MSBuild 18) with the components listed in `.vsconfig`:
   - **Windows application development** / MSIX packaging workload
   - **Desktop development with C++** (x64 + ARM64 MSVC build tools for Native AOT Release builds)
   - Windows 11 SDK (`10.0.26100.0`)
@@ -14,14 +13,19 @@ Thank you for your interest in contributing to **DevTunnel UI**!
 ## Building and Testing
 
 ```powershell
-# Run unit tests (Core + ViewModels + dialog validation)
-dotnet test tests\DevTunnelUi.Tests\DevTunnelUi.Tests.csproj -p:Platform=x64 -c Release
+# Run unit tests on Windows, macOS, or Linux
+dotnet test tests/DevTunnelUi.Tests/DevTunnelUi.Tests.csproj -c Release
 
-# Build Native AOT Release MSIX packages + .appxsym symbols
+# Run or publish the cross-platform Terminal UI (DevTunnelUi.Tui)
+dotnet run --project src/DevTunnelUi.Tui/DevTunnelUi.Tui.csproj
+dotnet pack src/DevTunnelUi.Tui/DevTunnelUi.Tui.csproj -c Release
+dotnet publish src/DevTunnelUi.Tui/DevTunnelUi.Tui.csproj -c Release -r linux-x64 -p:PublishAot=true
+
+# Build Native AOT Release MSIX packages + .appxsym symbols (Windows)
 .\packaging\Build-Msix.ps1 -Platform x64
 .\packaging\Build-Msix.ps1 -Platform both -Bundle
 
-# Build a fast non-AOT Debug MSIX and register locally for development
+# Build a fast non-AOT Debug MSIX and register locally for development (Windows)
 .\packaging\Build-Msix.ps1 -Configuration Debug -Platform x64 -Register
 ```
 
