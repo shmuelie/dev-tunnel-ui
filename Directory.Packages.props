@@ -10,7 +10,7 @@
     <PackageVersion Include="Microsoft.DevTunnels.Connections" Version="1.3.85" />
 
     <!-- MSAL + Windows Account Manager (WAM) + DPAPI token cache -->
-    <PackageVersion Include="Microsoft.Identity.Client" Version="4.93.0" />
+    <PackageVersion Include="Microsoft.Identity.Client" Version="4.94.0" />
     <PackageVersion Include="Microsoft.Identity.Client.Broker" Version="4.93.0" />
     <PackageVersion Include="Microsoft.Identity.Client.Extensions.Msal" Version="4.93.0" />
 
