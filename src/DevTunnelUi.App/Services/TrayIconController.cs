@@ -9,6 +9,7 @@ using DevTunnelUi.Core.Sessions;
 using DevTunnelUi.Core.Settings;
 using DevTunnelUi.ViewModels.Messages;
 using H.NotifyIcon;
+using H.NotifyIcon.Core;
 using Microsoft.DevTunnels.Connections;
 using Microsoft.DevTunnels.Contracts;
 using Microsoft.UI.Dispatching;
@@ -18,6 +19,22 @@ namespace DevTunnelUi.App.Services;
 
 public sealed class TrayIconController : IDisposable
 {
+    private const string OpenWindowGlyph = "\uE8A7";
+    private const string AccountGlyph = "\uE77B";
+    private const string HostedTunnelsGlyph = "\uE839";
+    private const string ConnectedTunnelsGlyph = "\uE703";
+    private const string ConnectedStatusGlyph = "\uE930";
+    private const string ConnectingStatusGlyph = "\uE72C";
+    private const string WarningStatusGlyph = "\uE7BA";
+    private const string CopyGlyph = "\uE8C8";
+    private const string BrowserGlyph = "\uE774";
+    private const string StopGlyph = "\uE71A";
+    private const string CancelGlyph = "\uE711";
+    private const string PinGlyph = "\uE718";
+    private const string PlayGlyph = "\uE768";
+    private const string SettingsGlyph = "\uE713";
+    private const string QuitGlyph = "\uE7E8";
+
     private readonly IDevTunnelAuthService authService;
     private readonly ITunnelSessionManager sessionManager;
     private readonly IAppSettingsStore settingsStore;
@@ -29,6 +46,7 @@ public sealed class TrayIconController : IDisposable
     private Action<string?>? showDashboard;
     private Action? quitAction;
     private TaskbarIcon? taskbarIcon;
+    private TrayContextMenuHost? contextMenuHost;
     private Icon? currentIcon;
     private string? currentIconKey;
     private bool disposed;
@@ -58,19 +76,24 @@ public sealed class TrayIconController : IDisposable
         showDashboard = onShowDashboard;
         quitAction = onQuit;
 
+        contextMenuHost = new TrayContextMenuHost(uiDispatcher);
+        contextMenuHost.ApplyTheme(settingsStore.Current.Theme);
+
         RelayCommand openCommand = new(() => showDashboard?.Invoke(null));
+        RelayCommand contextMenuCommand = new(() => ShowContextMenu(preferIconRect: false));
 
         taskbarIcon = new TaskbarIcon
         {
             ToolTipText = "DevTunnel UI — Idle",
-            ContextMenuMode = ContextMenuMode.PopupMenu,
             NoLeftClickDelay = true,
             LeftClickCommand = openCommand,
             DoubleClickCommand = openCommand,
+            RightClickCommand = contextMenuCommand,
         };
 
-        UpdateIconAndMenu();
+        UpdateIconAndTooltip();
         taskbarIcon.ForceCreate(enablesEfficiencyMode: false);
+        taskbarIcon.TrayIcon.MessageWindow.KeyboardEventReceived += OnTrayKeyboardEventReceived;
 
         sessionManager.SessionsChanged += OnStateChanged;
         authService.AccountChanged += OnAccountChanged;
@@ -79,7 +102,54 @@ public sealed class TrayIconController : IDisposable
 
     private void OnStateChanged(object? sender, EventArgs e) => ScheduleRefresh();
     private void OnAccountChanged(object? sender, AccountInfo e) => ScheduleRefresh();
-    private void OnSettingsChanged(object? sender, AppSettings e) => ScheduleRefresh();
+
+    private void OnSettingsChanged(object? sender, AppSettings e)
+    {
+        if (disposed || dispatcher is null)
+        {
+            return;
+        }
+
+        dispatcher.TryEnqueue(() =>
+        {
+            contextMenuHost?.ApplyTheme(e.Theme);
+            UpdateIconAndTooltip();
+        });
+    }
+
+    private void OnTrayKeyboardEventReceived(object? sender, MessageWindow.KeyboardEventReceivedEventArgs e)
+    {
+        if (e.KeyboardEvent == KeyboardEvent.ContextMenu)
+        {
+            ShowContextMenu(preferIconRect: true);
+        }
+        else if (e.KeyboardEvent is KeyboardEvent.KeySelect or KeyboardEvent.Select)
+        {
+            dispatcher?.TryEnqueue(() => showDashboard?.Invoke(null));
+        }
+    }
+
+    private void ShowContextMenu(bool preferIconRect)
+    {
+        if (disposed || dispatcher is null || taskbarIcon is null || contextMenuHost is null)
+        {
+            return;
+        }
+
+        dispatcher.TryEnqueue(() =>
+        {
+            if (disposed || taskbarIcon is null || contextMenuHost is null)
+            {
+                return;
+            }
+
+            contextMenuHost.ApplyTheme(settingsStore.Current.Theme);
+            MenuFlyout flyout = BuildContextMenu(sessionManager.Sessions);
+            nint trayHwnd = taskbarIcon.TrayIcon.WindowHandle;
+            Guid trayId = taskbarIcon.TrayIcon.Id;
+            contextMenuHost.Show(flyout, trayHwnd, trayId, preferIconRect);
+        });
+    }
 
     private void ScheduleRefresh()
     {
@@ -88,10 +158,10 @@ public sealed class TrayIconController : IDisposable
             return;
         }
 
-        dispatcher.TryEnqueue(UpdateIconAndMenu);
+        dispatcher.TryEnqueue(UpdateIconAndTooltip);
     }
 
-    private void UpdateIconAndMenu()
+    private void UpdateIconAndTooltip()
     {
         if (disposed || taskbarIcon is null)
         {
@@ -125,28 +195,38 @@ public sealed class TrayIconController : IDisposable
                 : "DevTunnel UI — Idle",
         };
         taskbarIcon.ToolTipText = tooltip.Length > 120 ? tooltip[..120] : tooltip;
-
-        taskbarIcon.ContextFlyout = BuildContextMenu(sessions);
     }
 
-    private static MenuFlyoutItem CreateMenuItem(string text, Action action) => new()
+    private static FontIcon CreateIcon(string glyph) => new() { Glyph = glyph };
+
+    private static MenuFlyoutItem CreateMenuItem(string text, Action action, string glyph) => new()
     {
         Text = text,
+        Icon = CreateIcon(glyph),
         Command = new RelayCommand(action),
+    };
+
+    private static MenuFlyoutSubItem CreateSubItem(string text, string glyph) => new()
+    {
+        Text = text,
+        Icon = CreateIcon(glyph),
     };
 
     private MenuFlyout BuildContextMenu(IReadOnlyList<TunnelSessionSnapshot> sessions)
     {
         MenuFlyout flyout = new();
 
-        flyout.Items.Add(CreateMenuItem("Open DevTunnel UI", () => showDashboard?.Invoke(null)));
+        flyout.Items.Add(CreateMenuItem("Open DevTunnel UI", () => showDashboard?.Invoke(null), OpenWindowGlyph));
 
         string accountLabel = authService.CurrentAccount.IsSignedIn
             ? $"Account: {authService.CurrentAccount.Username}"
             : authService.CurrentAccount.Status == AuthTokenStatus.Expired
                 ? "Account: Token expired — Sign in"
                 : "Account: Sign in...";
-        flyout.Items.Add(CreateMenuItem(accountLabel, () => showDashboard?.Invoke("account")));
+        string accountGlyph = authService.CurrentAccount.Status == AuthTokenStatus.Expired
+            ? WarningStatusGlyph
+            : AccountGlyph;
+        flyout.Items.Add(CreateMenuItem(accountLabel, () => showDashboard?.Invoke("account"), accountGlyph));
 
         // Hosted Tunnel Sessions
         TunnelSessionSnapshot[] activeHosts = sessions.Where(s => s.Kind == TunnelSessionKind.Host).ToArray();
@@ -157,11 +237,11 @@ public sealed class TrayIconController : IDisposable
             string hostHeaderText = connectedHosts == activeHosts.Length
                 ? $"Hosted Tunnels ({connectedHosts})"
                 : $"Hosted Tunnels ({connectedHosts}/{activeHosts.Length} connected)";
-            MenuFlyoutSubItem hostHeader = new() { Text = hostHeaderText };
+            MenuFlyoutSubItem hostHeader = CreateSubItem(hostHeaderText, HostedTunnelsGlyph);
             foreach (TunnelSessionSnapshot host in activeHosts)
             {
                 string statusTag = FormatTrayStatusTag(host);
-                MenuFlyoutSubItem tunnelSub = new() { Text = $"{host.DisplayName} [{statusTag}]" };
+                MenuFlyoutSubItem tunnelSub = CreateSubItem($"{host.DisplayName} [{statusTag}]", ResolveSessionGlyph(host));
                 if (host.IsConnected)
                 {
                     foreach (ActiveForwardedPort port in host.ForwardedPorts)
@@ -169,17 +249,21 @@ public sealed class TrayIconController : IDisposable
                         if (!string.IsNullOrWhiteSpace(port.PublicUri))
                         {
                             string uri = port.PublicUri;
-                            tunnelSub.Items.Add(CreateMenuItem($"Copy Port {port.PortNumber} URL", () => ClipboardHelper.CopyText(uri)));
-                            tunnelSub.Items.Add(CreateMenuItem($"Open Port {port.PortNumber} in Browser", () => ClipboardHelper.OpenUrl(uri)));
+                            tunnelSub.Items.Add(CreateMenuItem($"Copy Port {port.PortNumber} URL", () => ClipboardHelper.CopyText(uri), CopyGlyph));
+                            tunnelSub.Items.Add(CreateMenuItem($"Open Port {port.PortNumber} in Browser", () => ClipboardHelper.OpenUrl(uri), BrowserGlyph));
                         }
                     }
                 }
 
                 string key = host.SessionKey;
+                bool isCancelOrDismiss = host.Status == ConnectionStatus.Disconnected || host.IsConnecting;
                 string stopLabel = host.Status == ConnectionStatus.Disconnected
                     ? "Dismiss"
                     : host.IsConnecting ? "Cancel Hosting" : "Stop Hosting";
-                tunnelSub.Items.Add(CreateMenuItem(stopLabel, () => _ = StopSessionFromTrayAsync(key, host.DisplayName)));
+                tunnelSub.Items.Add(CreateMenuItem(
+                    stopLabel,
+                    () => _ = StopSessionFromTrayAsync(key, host.DisplayName),
+                    isCancelOrDismiss ? CancelGlyph : StopGlyph));
                 hostHeader.Items.Add(tunnelSub);
             }
 
@@ -190,29 +274,38 @@ public sealed class TrayIconController : IDisposable
         TunnelSessionSnapshot[] activeClients = sessions.Where(s => s.Kind == TunnelSessionKind.Client).ToArray();
         if (activeClients.Length > 0)
         {
+            if (activeHosts.Length == 0)
+            {
+                flyout.Items.Add(new MenuFlyoutSeparator());
+            }
+
             int connectedClients = activeClients.Count(s => s.IsConnected);
             string clientHeaderText = connectedClients == activeClients.Length
                 ? $"Connected Tunnels ({connectedClients})"
                 : $"Connected Tunnels ({connectedClients}/{activeClients.Length} connected)";
-            MenuFlyoutSubItem clientHeader = new() { Text = clientHeaderText };
+            MenuFlyoutSubItem clientHeader = CreateSubItem(clientHeaderText, ConnectedTunnelsGlyph);
             foreach (TunnelSessionSnapshot client in activeClients)
             {
                 string statusTag = FormatTrayStatusTag(client);
-                MenuFlyoutSubItem tunnelSub = new() { Text = $"{client.DisplayName} [{statusTag}]" };
+                MenuFlyoutSubItem tunnelSub = CreateSubItem($"{client.DisplayName} [{statusTag}]", ResolveSessionGlyph(client));
                 if (client.IsConnected)
                 {
                     foreach (ActiveForwardedPort port in client.ForwardedPorts)
                     {
                         string endpoint = port.PrimaryEndpoint;
-                        tunnelSub.Items.Add(CreateMenuItem($"Copy {endpoint} (remote :{port.PortNumber})", () => ClipboardHelper.CopyText(endpoint)));
+                        tunnelSub.Items.Add(CreateMenuItem($"Copy {endpoint} (remote :{port.PortNumber})", () => ClipboardHelper.CopyText(endpoint), CopyGlyph));
                     }
                 }
 
                 string key = client.SessionKey;
+                bool isCancelOrDismiss = client.Status == ConnectionStatus.Disconnected || client.IsConnecting;
                 string stopLabel = client.Status == ConnectionStatus.Disconnected
                     ? "Dismiss"
                     : client.IsConnecting ? "Cancel" : "Disconnect";
-                tunnelSub.Items.Add(CreateMenuItem(stopLabel, () => _ = StopSessionFromTrayAsync(key, client.DisplayName)));
+                tunnelSub.Items.Add(CreateMenuItem(
+                    stopLabel,
+                    () => _ = StopSessionFromTrayAsync(key, client.DisplayName),
+                    isCancelOrDismiss ? CancelGlyph : StopGlyph));
                 clientHeader.Items.Add(tunnelSub);
             }
 
@@ -224,13 +317,14 @@ public sealed class TrayIconController : IDisposable
         if (pinned.Count > 0)
         {
             flyout.Items.Add(new MenuFlyoutSeparator());
-            MenuFlyoutSubItem quickHostSub = new() { Text = "Quick Host (Pinned)" };
+            MenuFlyoutSubItem quickHostSub = CreateSubItem("Quick Host (Pinned)", PinGlyph);
             foreach (PinnedTunnelEntry entry in pinned)
             {
                 PinnedTunnelEntry captured = entry;
                 quickHostSub.Items.Add(CreateMenuItem(
                     entry.DisplayName ?? $"{entry.TunnelId}.{entry.ClusterId}",
-                    () => _ = StartPinnedHostAsync(captured)));
+                    () => _ = StartPinnedHostAsync(captured),
+                    PlayGlyph));
             }
 
             flyout.Items.Add(quickHostSub);
@@ -238,11 +332,20 @@ public sealed class TrayIconController : IDisposable
 
         flyout.Items.Add(new MenuFlyoutSeparator());
 
-        flyout.Items.Add(CreateMenuItem("Settings", () => showDashboard?.Invoke("settings")));
-        flyout.Items.Add(CreateMenuItem("Quit DevTunnel UI", () => quitAction?.Invoke()));
+        flyout.Items.Add(CreateMenuItem("Settings", () => showDashboard?.Invoke("settings"), SettingsGlyph));
+        flyout.Items.Add(CreateMenuItem("Quit DevTunnel UI", () => quitAction?.Invoke(), QuitGlyph));
 
         return flyout;
     }
+
+    private static string ResolveSessionGlyph(TunnelSessionSnapshot session) => session switch
+    {
+        { IsConnected: true } => ConnectedStatusGlyph,
+        { IsConnecting: true } when !string.IsNullOrWhiteSpace(session.ErrorMessage) => WarningStatusGlyph,
+        { IsConnecting: true } => ConnectingStatusGlyph,
+        { Status: ConnectionStatus.Disconnected } when !string.IsNullOrWhiteSpace(session.ErrorMessage) => WarningStatusGlyph,
+        _ => CancelGlyph,
+    };
 
     private static string FormatTrayStatusTag(TunnelSessionSnapshot session) => session switch
     {
@@ -333,8 +436,15 @@ public sealed class TrayIconController : IDisposable
         authService.AccountChanged -= OnAccountChanged;
         settingsStore.SettingsChanged -= OnSettingsChanged;
 
-        taskbarIcon?.Dispose();
-        taskbarIcon = null;
+        if (taskbarIcon is not null)
+        {
+            taskbarIcon.TrayIcon.MessageWindow.KeyboardEventReceived -= OnTrayKeyboardEventReceived;
+            taskbarIcon.Dispose();
+            taskbarIcon = null;
+        }
+
+        contextMenuHost?.Dispose();
+        contextMenuHost = null;
         currentIcon?.Dispose();
         currentIcon = null;
     }
