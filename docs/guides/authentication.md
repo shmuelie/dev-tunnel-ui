@@ -20,6 +20,13 @@ Open the **Account** page to sign in using any of the following options:
 3. **Direct Tunnel Access Token**
    - Paste a scoped Dev Tunnel JWT (`host`, `connect`, or `manage`) directly when connecting to a shared tunnel without a full account sign-in.
 
+<figure class="app-screenshot">
+  <a href="../../store/screenshots/05-account.png">
+    <img src="../../store/screenshots/05-account.png" alt="DevTunnel UI Account page showing Microsoft Windows Account Manager (WAM), GitHub device-code flow, and scoped JWT sign-in options." width="1920" height="1080" loading="lazy">
+  </a>
+  <figcaption>Sign in via Microsoft Windows Account Manager (WAM), GitHub device-code flow, or scoped JWT with optional devtunnel.exe DPAPI token cache sharing.</figcaption>
+</figure>
+
 ## Sharing the DPAPI Token Cache with `devtunnel.exe`
 
 By default, **Share DPAPI token cache with `devtunnel.exe` CLI** is enabled in **Settings**:

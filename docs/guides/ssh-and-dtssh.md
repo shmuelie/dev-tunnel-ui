@@ -29,6 +29,13 @@ Open **SSH** → **This Machine (Host)** to:
 - **Create or select a private Dev Tunnel**: Newly created machine SSH tunnels always enforce owner-only access (`AllowAnonymous = false`), forward your active SSH port, and can opt into **Auto-host on startup**.
 - **Copy client snippets**: Ready-to-copy `dtssh` `~/.ssh/config`, `devtunnel connect` + `ssh`, and **VS Code Remote - SSH** commands stay synchronized with your selected tunnel target, port, and Windows username.
 
+<figure class="app-screenshot">
+  <a href="../../store/screenshots/03-ssh-host.png">
+    <img src="../../store/screenshots/03-ssh-host.png" alt="DevTunnel UI SSH Host workspace showing loopback user-mode sshd hosting and synchronized OpenSSH client snippets." width="1920" height="1080" loading="lazy">
+  </a>
+  <figcaption>Expose your Windows machine over a private Dev Tunnel with elevation-free loopback user-mode sshd hosting and synchronized OpenSSH client snippets.</figcaption>
+</figure>
+
 ## Remote Hosts (`dtssh`) Configuration View
 
 Switch to **SSH** → **Remote Hosts (`dtssh`)** to:
@@ -37,6 +44,13 @@ Switch to **SSH** → **Remote Hosts (`dtssh`)** to:
 - **Dev Tunnel quick-fill**: Pick an existing tunnel and SSH port to populate `HostName` and `Port`, supporting OpenSSH `%h` / `%p` token substitution.
 - **Live snippet preview & copy**: Review the exact `Host` block before saving or copying to the clipboard.
 - **One-click terminal launch**: Open an SSH session directly in Windows Terminal / `ssh.exe`.
+
+<figure class="app-screenshot">
+  <a href="../../store/screenshots/04-ssh-remote.png">
+    <img src="../../store/screenshots/04-ssh-remote.png" alt="DevTunnel UI SSH Remote Hosts page showing outbound ~/.ssh/config Host blocks with devtunnelui-ssh.exe ProxyCommand preview." width="1920" height="1080" loading="lazy">
+  </a>
+  <figcaption>Manage outbound ~/.ssh/config Host blocks backed by the built-in devtunnelui-ssh.exe ProxyCommand helper with live preview and terminal launch.</figcaption>
+</figure>
 
 ## Quick Port Actions on Tunnels
 
