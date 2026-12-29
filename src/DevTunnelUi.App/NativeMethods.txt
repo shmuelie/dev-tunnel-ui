@@ -1,4 +1,12 @@
 EnumDisplayMonitors
+GetCursorPos
 GetMonitorInfo
+GetWindowLong
 MONITORINFOF_PRIMARY
+MonitorFromPoint
 SetForegroundWindow
+SetLayeredWindowAttributes
+SetWindowLong
+Shell_NotifyIconGetRect
+WINDOW_EX_STYLE
+WINDOW_STYLE
