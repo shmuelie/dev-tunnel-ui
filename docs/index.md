@@ -8,6 +8,17 @@ description: Native WinUI 3 dashboard and system tray companion for Microsoft De
 
 **DevTunnel UI** is a native **WinUI 3 + System Tray** Windows desktop companion for **Microsoft Dev Tunnels**, built directly on the official [`Microsoft.DevTunnels`](https://www.nuget.org/profiles/DevTunnelsTeam) .NET SDK (`Contracts`, `Management`, `Connections`) without wrapping `devtunnel.exe`.
 
+<script type="module" src="https://get.microsoft.com/badge/ms-store-badge.bundled.js"></script>
+<p>
+  <ms-store-badge productid="9NHFN4LMWL5M" window-mode="direct" theme="auto" size="large"></ms-store-badge>
+</p>
+
+Install from the [Microsoft Store](https://apps.microsoft.com/detail/9NHFN4LMWL5M) or with Windows Package Manager (`winget`):
+
+```powershell
+winget install --id 9NHFN4LMWL5M --source msstore
+```
+
 <figure class="app-screenshot">
   <a href="../store/screenshots/01-tunnels.png">
     <img src="../store/screenshots/01-tunnels.png" alt="DevTunnel UI Tunnels dashboard showing forwarded HTTP/HTTPS ports, access control rules, pinned auto-host tunnels, and scoped tokens." width="1920" height="1080">
@@ -56,7 +67,7 @@ description: Native WinUI 3 dashboard and system tray companion for Microsoft De
 
 | Guide | What You Will Find |
 |-------|--------------------|
-| [Installation](guides/installation.md) | System requirements, building & registering the Native AOT MSIX package from source, and `devtunnelui-ssh.exe` alias |
+| [Installation](guides/installation.md) | System requirements, installing from the Microsoft Store or `winget`, building & registering the Native AOT MSIX package from source, and App Execution Aliases |
 | [Authentication & Token Cache](guides/authentication.md) | Microsoft WAM, GitHub device flow, direct tokens, and `devtunnel.exe` cache interoperability |
 | [Tunnels, Ports & Access Control](guides/tunnels-and-sessions.md) | Creating tunnels, hosting & connecting in-process, port forwarding, ACLs, tray quick-host, and startup auto-hosting |
 | [SSH & `dtssh` Integration](guides/ssh-and-dtssh.md) | Hosting SSH on this machine (user-mode or Windows service `sshd`), built-in `devtunnelui-ssh.exe` ProxyCommand, and managing `~/.ssh/config` |
