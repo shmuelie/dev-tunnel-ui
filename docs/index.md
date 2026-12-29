@@ -8,6 +8,13 @@ description: Native WinUI 3 dashboard and system tray companion for Microsoft De
 
 **DevTunnel UI** is a native **WinUI 3 + System Tray** Windows desktop companion for **Microsoft Dev Tunnels**, built directly on the official [`Microsoft.DevTunnels`](https://www.nuget.org/profiles/DevTunnelsTeam) .NET SDK (`Contracts`, `Management`, `Connections`) without wrapping `devtunnel.exe`.
 
+<figure class="app-screenshot">
+  <a href="../store/screenshots/01-tunnels.png">
+    <img src="../store/screenshots/01-tunnels.png" alt="DevTunnel UI Tunnels dashboard showing forwarded HTTP/HTTPS ports, access control rules, pinned auto-host tunnels, and scoped tokens." width="1920" height="1080">
+  </a>
+  <figcaption>Manage Dev Tunnels, forwarded HTTP/HTTPS ports, access control rules, pinned auto-host tunnels, and scoped tokens in a fast, keyboard-friendly Windows dashboard.</figcaption>
+</figure>
+
 ## Highlights
 
 - **Native Windows experience**: Extended Mica title bar, light/dark/system theme support, global tunnel search, tray icon with live status indicators, hide-on-close, single-instance activation, Windows StartupTask integration, and native toast notifications.
@@ -15,6 +22,35 @@ description: Native WinUI 3 dashboard and system tray companion for Microsoft De
 - **Full tunnel & session control**: Create, filter, pin, auto-host on startup, and delete tunnels; configure forwarded ports and access control rules; mint scoped tokens; and run concurrent in-process `TunnelRelayTunnelHost` and `TunnelRelayTunnelClient` sessions with automatic reconnect and live port refresh.
 - **Unified SSH workspace**: Expose *this* Windows machine over a private, owner-only Dev Tunnel using elevation-free user-mode `sshd` (default) or Windows OpenSSH Server diagnostics/setup helpers, manage outbound `~/.ssh/config` `Host` entries with `%h`/`%p` tokens, and connect out of the box with the built-in `devtunnelui-ssh.exe` Native AOT `ProxyCommand` helper.
 - **Native AOT & zero telemetry**: Compiled to Native AOT for `x64` and `arm64` MSIX packages with zero telemetry, analytics, or backend servers.
+
+## Screenshots
+
+<div class="screenshot-grid">
+  <figure class="app-screenshot">
+    <a href="../store/screenshots/02-active-sessions.png">
+      <img src="../store/screenshots/02-active-sessions.png" alt="DevTunnel UI Active Sessions page displaying concurrent Host and Client tunnel sessions with live status, Quick Host, and event logs." width="1920" height="1080" loading="lazy">
+    </a>
+    <figcaption>Run concurrent in-process Host and Client tunnel sessions with live status, Quick Host, automatic reconnect, and per-session event logs.</figcaption>
+  </figure>
+  <figure class="app-screenshot">
+    <a href="../store/screenshots/03-ssh-host.png">
+      <img src="../store/screenshots/03-ssh-host.png" alt="DevTunnel UI SSH Host workspace showing loopback user-mode sshd hosting and synchronized OpenSSH client snippets." width="1920" height="1080" loading="lazy">
+    </a>
+    <figcaption>Expose your Windows machine over a private Dev Tunnel with elevation-free loopback user-mode sshd hosting and synchronized OpenSSH client snippets.</figcaption>
+  </figure>
+  <figure class="app-screenshot">
+    <a href="../store/screenshots/04-ssh-remote.png">
+      <img src="../store/screenshots/04-ssh-remote.png" alt="DevTunnel UI SSH Remote Hosts page showing outbound ~/.ssh/config Host blocks with devtunnelui-ssh.exe ProxyCommand preview." width="1920" height="1080" loading="lazy">
+    </a>
+    <figcaption>Manage outbound ~/.ssh/config Host blocks backed by the built-in devtunnelui-ssh.exe ProxyCommand helper with live preview and terminal launch.</figcaption>
+  </figure>
+  <figure class="app-screenshot">
+    <a href="../store/screenshots/07-settings.png">
+      <img src="../store/screenshots/07-settings.png" alt="DevTunnel UI Settings page showing light, dark, and system themes, system tray behavior, StartupTask, and SSH integration options." width="1920" height="1080" loading="lazy">
+    </a>
+    <figcaption>Configure light, dark, and system themes, system tray hide-on-close, Windows StartupTask, auto-reconnect, and OpenSSH ProxyCommand integration.</figcaption>
+  </figure>
+</div>
 
 ## Documentation
 

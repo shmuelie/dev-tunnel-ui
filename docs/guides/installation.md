@@ -59,3 +59,10 @@ Once installed, open **Settings** inside DevTunnel UI to enable:
 - **Hide to system tray when closing main window**
 
 You can also enable **Auto-host on Startup** on individual pinned tunnels (from **Tunnels**, **Settings**, or **SSH → This Machine (Host)**) so designated tunnels resume hosting automatically after sign-in — see [Tunnels, Ports & Access Control](tunnels-and-sessions.md).
+
+<figure class="app-screenshot">
+  <a href="../../store/screenshots/07-settings.png">
+    <img src="../../store/screenshots/07-settings.png" alt="DevTunnel UI Settings page showing light, dark, and system themes, system tray behavior, StartupTask, and SSH integration options." width="1920" height="1080" loading="lazy">
+  </a>
+  <figcaption>Configure light, dark, and system themes, system tray hide-on-close, Windows StartupTask, auto-reconnect, and OpenSSH ProxyCommand integration.</figcaption>
+</figure>

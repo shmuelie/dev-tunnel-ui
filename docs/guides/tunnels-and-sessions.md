@@ -15,6 +15,13 @@ On the **Tunnels** page you can:
 - **Pin to Tray & Auto-host on Startup**: Pin frequently used tunnels so you can launch them from the tray's **Quick Host (Pinned)** menu, and toggle **Auto-host on Startup** (from the **Tunnels** page or **Settings**) to automatically resume hosting designated tunnels whenever DevTunnel UI launches (with one-shot offline-reconnect retry).
 - **Mint Scoped Tokens**: Generate a short-lived tunnel JWT (`connect`, `host`, or `manage`) and copy it to the clipboard.
 
+<figure class="app-screenshot">
+  <a href="../../store/screenshots/01-tunnels.png">
+    <img src="../../store/screenshots/01-tunnels.png" alt="DevTunnel UI Tunnels dashboard showing forwarded HTTP/HTTPS ports, access control rules, pinned auto-host tunnels, and scoped tokens." width="1920" height="1080" loading="lazy">
+  </a>
+  <figcaption>Manage Dev Tunnels, forwarded HTTP/HTTPS ports, access control rules, pinned auto-host tunnels, and scoped tokens in a fast, keyboard-friendly Windows dashboard.</figcaption>
+</figure>
+
 ## Port Forwarding
 
 For any selected tunnel, you can add, edit, or remove forwarded ports with protocol selection (`auto`, `http`, `https`, `ssh`).
@@ -36,3 +43,10 @@ The **Active Sessions** page and system tray icon supervise all in-process host 
 - **Status-aware indicators**: Live badges and tray icons distinguish `Connecting`, `Retrying` (with error details), `Connected` (`HOSTING` / `CONNECTED`), and `Disconnected` / `HOST FAILED`.
 - **Automatic reconnect**: Controlled by **Auto-reconnect sessions** in **Settings**. Initial connection attempts stop promptly on non-transient errors or after the initial retry cap so failures surface immediately.
 - **Clean shutdown**: Selecting **Quit DevTunnel UI** from the tray gracefully disposes all active host and client connections before exiting.
+
+<figure class="app-screenshot">
+  <a href="../../store/screenshots/02-active-sessions.png">
+    <img src="../../store/screenshots/02-active-sessions.png" alt="DevTunnel UI Active Sessions page displaying concurrent Host and Client tunnel sessions with live status, Quick Host, and event logs." width="1920" height="1080" loading="lazy">
+  </a>
+  <figcaption>Run concurrent in-process Host and Client tunnel sessions with live status, Quick Host, automatic reconnect, and per-session event logs.</figcaption>
+</figure>

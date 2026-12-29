@@ -6,6 +6,7 @@ on:
     paths:
       - 'docs/**'
       - 'assets/**'
+      - 'store/screenshots/**'
       - 'PRIVACY.md'
       - 'SECURITY.md'
       - 'CHANGELOG.md'
@@ -16,6 +17,7 @@ on:
     paths:
       - 'docs/**'
       - 'assets/**'
+      - 'store/screenshots/**'
       - 'PRIVACY.md'
       - 'SECURITY.md'
       - 'CHANGELOG.md'
@@ -104,6 +106,13 @@ jobs:
                   throw "Missing expected metadata or asset reference in docs/_site/index.html: $needle"
               }
           }
+          $screenshots = @(Get-ChildItem -LiteralPath 'docs/_site/images/screenshots' -Filter '*.png' -File -ErrorAction SilentlyContinue)
+          if ($screenshots.Count -eq 0) {
+              throw 'Expected staged PNG screenshots in docs/_site/images/screenshots/.'
+          }
+          if (-not $indexHtml.Contains('images/screenshots/')) {
+              throw 'Expected docs/_site/index.html to reference images/screenshots/.'
+          }
 
   build:
     if: github.event_name != 'pull_request'
@@ -181,6 +190,13 @@ jobs:
               if (-not $indexHtml.Contains($needle)) {
                   throw "Missing expected metadata or asset reference in docs/_site/index.html: $needle"
               }
+          }
+          $screenshots = @(Get-ChildItem -LiteralPath 'docs/_site/images/screenshots' -Filter '*.png' -File -ErrorAction SilentlyContinue)
+          if ($screenshots.Count -eq 0) {
+              throw 'Expected staged PNG screenshots in docs/_site/images/screenshots/.'
+          }
+          if (-not $indexHtml.Contains('images/screenshots/')) {
+              throw 'Expected docs/_site/index.html to reference images/screenshots/.'
           }
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
         with:

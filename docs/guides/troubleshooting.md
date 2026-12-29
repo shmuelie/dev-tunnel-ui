@@ -15,6 +15,13 @@ Open **Quotas & Logs** in the navigation rail to inspect:
   - Filter by severity (`All`, `Info`, `Warning`, `Error`).
   - Click **Copy Logs** to copy redacted diagnostic lines for bug reports. Logs are never written to disk automatically.
 
+<figure class="app-screenshot">
+  <a href="../../store/screenshots/06-diagnostics.png">
+    <img src="../../store/screenshots/06-diagnostics.png" alt="DevTunnel UI Diagnostics page showing Dev Tunnels user quotas, regional clusters, and live trace logs with severity filtering." width="1920" height="1080" loading="lazy">
+  </a>
+  <figcaption>Inspect Dev Tunnels user quotas, available regional clusters, and live in-memory diagnostic logs with severity filtering.</figcaption>
+</figure>
+
 ## Common Issues
 
 ### Sign-In Expired or Silent Auth Fails
