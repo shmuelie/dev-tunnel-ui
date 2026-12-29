@@ -2,7 +2,27 @@
 
 A native **WinUI 3 + System Tray** desktop companion and **cross-platform Terminal UI (`devtunnel-ui`)** for **Microsoft Dev Tunnels**, built directly on the official [`DevTunnelsTeam`](https://www.nuget.org/profiles/DevTunnelsTeam) .NET NuGet SDK (`Microsoft.DevTunnels.Contracts`, `Microsoft.DevTunnels.Management`, `Microsoft.DevTunnels.Connections`) with no subprocess wrapper around `devtunnel.exe`.
 
-**[Documentation](https://shmuelie.github.io/dev-tunnel-ui/)** · **[Privacy Policy](https://shmuelie.github.io/dev-tunnel-ui/PRIVACY.html)** · **[Security Policy](https://shmuelie.github.io/dev-tunnel-ui/SECURITY.html)** · **[Changelog](CHANGELOG.md)**
+**[Documentation](https://shmuelie.github.io/dev-tunnel-ui/)** · **[Microsoft Store](https://apps.microsoft.com/detail/9NHFN4LMWL5M)** · **[Privacy Policy](https://shmuelie.github.io/dev-tunnel-ui/PRIVACY.html)** · **[Security Policy](https://shmuelie.github.io/dev-tunnel-ui/SECURITY.html)** · **[Changelog](CHANGELOG.md)**
+
+## Installation
+
+### Windows Desktop App (WinUI 3 + System Tray)
+
+Install from the **[Microsoft Store](https://apps.microsoft.com/detail/9NHFN4LMWL5M)** or using Windows Package Manager (`winget`):
+
+```powershell
+winget install --id 9NHFN4LMWL5M --source msstore
+```
+
+Installing the MSIX package from the Microsoft Store or `winget` also registers the `devtunnelui-ssh.exe` OpenSSH `ProxyCommand` helper and `devtunnelui-dsc.exe` Microsoft DSC v3 resource host automatically.
+
+### Cross-Platform Terminal UI (`devtunnel-ui`)
+
+On Windows, macOS, and Linux, install the `.NET` global tool or download a standalone Native AOT archive from [GitHub Releases](https://github.com/shmuelie/dev-tunnel-ui/releases/latest):
+
+```powershell
+dotnet tool install -g DevTunnelUi.Tui
+```
 
 ## How It Works
 

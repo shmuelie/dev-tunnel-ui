@@ -1,6 +1,6 @@
 ---
 title: Installation
-description: System requirements and instructions for building, packaging, and registering DevTunnel UI on Windows 10 and Windows 11.
+description: Install DevTunnel UI from the Microsoft Store or Windows Package Manager (winget), or build and register the Native AOT MSIX package from source.
 ---
 
 # Installation
@@ -9,6 +9,44 @@ description: System requirements and instructions for building, packaging, and r
 
 - **Operating System**: Windows 10 (version 2004 / build `19041` or later) or Windows 11
 - **Architectures**: `x64` and `arm64`
+
+## Install from Microsoft Store or WinGet (Recommended)
+
+### Microsoft Store
+
+<script type="module" src="https://get.microsoft.com/badge/ms-store-badge.bundled.js"></script>
+<p>
+  <ms-store-badge productid="9NHFN4LMWL5M" window-mode="direct" theme="auto" size="large"></ms-store-badge>
+</p>
+
+Install DevTunnel UI directly from the [Microsoft Store](https://apps.microsoft.com/detail/9NHFN4LMWL5M) for automatic updates and Microsoft-signed `x64` / `arm64` MSIX delivery.
+
+### Windows Package Manager (`winget`)
+
+Install DevTunnel UI from the command line using the `msstore` source:
+
+```powershell
+winget install --id 9NHFN4LMWL5M --source msstore
+```
+
+To check for or apply updates later:
+
+```powershell
+winget upgrade --id 9NHFN4LMWL5M --source msstore
+```
+
+> [!NOTE]
+> Installing the MSIX package from the Microsoft Store or `winget` automatically registers the built-in `devtunnelui-ssh.exe` OpenSSH `ProxyCommand` helper and `devtunnelui-dsc.exe` Microsoft DSC v3 resource host as App Execution Aliases.
+
+## Cross-Platform Terminal UI (Windows, macOS, Linux)
+
+If you want a terminal interface on Windows, macOS, or Linux (including SSH, WSL, or containers), install the `.NET` global tool or download a standalone Native AOT binary from [GitHub Releases](https://github.com/shmuelie/dev-tunnel-ui/releases/latest):
+
+```powershell
+dotnet tool install -g DevTunnelUi.Tui
+```
+
+See [Cross-Platform Terminal UI (TUI)](tui.md) for standalone archive options and command-line flags.
 
 ## Building from Source
 
