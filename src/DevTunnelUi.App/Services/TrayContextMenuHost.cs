@@ -41,8 +41,10 @@ internal sealed class TrayContextMenuHost : IDisposable
     public TrayContextMenuHost(DispatcherQueue dispatcher)
     {
         this.dispatcher = dispatcher;
+        // UISettings.ColorValuesChanged fires for both Light/Dark and High Contrast switches
+        // on WinUI 3 desktop; AccessibilitySettings.HighContrastChanged requires a UWP CoreWindow
+        // and throws 0x80070490 (ERROR_NOT_FOUND) in desktop apps.
         uiSettings.ColorValuesChanged += OnSystemThemeChanged;
-        accessibilitySettings.HighContrastChanged += OnHighContrastChanged;
     }
 
     public void ApplyTheme(AppThemePreference preference)
@@ -228,14 +230,6 @@ internal sealed class TrayContextMenuHost : IDisposable
         }
     }
 
-    private void OnHighContrastChanged(AccessibilitySettings sender, object args)
-    {
-        if (!disposed)
-        {
-            dispatcher.TryEnqueue(UpdateAnchorTheme);
-        }
-    }
-
     private void UpdateAnchorTheme()
     {
         if (disposed || anchorRoot is null)
@@ -243,7 +237,7 @@ internal sealed class TrayContextMenuHost : IDisposable
             return;
         }
 
-        bool isHighContrast = accessibilitySettings.HighContrast;
+        bool isHighContrast = IsHighContrastEnabled();
         bool isSystemDark = IsSystemDarkTheme();
         TrayMenuThemeKind resolved = TrayMenuLayoutHelper.ResolveTheme(themePreference, isHighContrast, isSystemDark);
 
@@ -253,6 +247,18 @@ internal sealed class TrayContextMenuHost : IDisposable
             TrayMenuThemeKind.Dark => ElementTheme.Dark,
             _ => ElementTheme.Default,
         };
+    }
+
+    private bool IsHighContrastEnabled()
+    {
+        try
+        {
+            return accessibilitySettings.HighContrast;
+        }
+        catch (COMException)
+        {
+            return false;
+        }
     }
 
     private bool IsSystemDarkTheme()
@@ -359,7 +365,6 @@ internal sealed class TrayContextMenuHost : IDisposable
 
         disposed = true;
         uiSettings.ColorValuesChanged -= OnSystemThemeChanged;
-        accessibilitySettings.HighContrastChanged -= OnHighContrastChanged;
 
         DismissActiveFlyout();
 
