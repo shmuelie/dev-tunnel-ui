@@ -56,7 +56,7 @@ jobs:
           name: unit-test-results-${{ matrix.name }}
           path: TestResults/unit-tests-*.trx
           if-no-files-found: warn
-          retention-days: 14
+          retention-days: 3
 
   test:
     needs: test-matrix
@@ -218,19 +218,20 @@ jobs:
         shell: pwsh
         run: .\packaging\Verify-Msix.ps1 -MsixPath out\msix\DevTunnelUi_${{ matrix.platform }}.msix -AppxSymPath out\msix\DevTunnelUi_${{ matrix.platform }}.appxsym -ExpectedArchitecture ${{ matrix.platform }}
 
-      - name: Upload ${{ matrix.platform }} MSIX and symbols artifacts
+      - name: Upload ${{ matrix.platform }} MSIX artifact
         uses: actions/upload-artifact@v7
         with:
           name: DevTunnelUi-${{ matrix.platform }}-msix
-          path: |
-            out/msix/DevTunnelUi_${{ matrix.platform }}.msix
-            out/msix/DevTunnelUi_${{ matrix.platform }}.appxsym
+          path: out/msix/DevTunnelUi_${{ matrix.platform }}.msix
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 3
 
   bundle-verify:
     needs: package
     runs-on: windows-latest
+    permissions:
+      contents: read
+      actions: write
 
     steps:
       - name: Checkout
@@ -272,3 +273,21 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "makeappx bundle failed with exit code $LASTEXITCODE." }
 
           .\packaging\Verify-Msix.ps1 -MsixBundlePath 'out\DevTunnelUi.msixbundle'
+
+      - name: Delete intermediate MSIX artifacts
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+        run: |
+          Set-StrictMode -Version Latest
+          $ErrorActionPreference = 'Continue'
+          $ids = gh api --paginate "repos/$($env:GITHUB_REPOSITORY)/actions/runs/$($env:GITHUB_RUN_ID)/artifacts?per_page=100" --jq '.artifacts[] | select(.expired == false and (.name == "DevTunnelUi-x64-msix" or .name == "DevTunnelUi-arm64-msix")) | .id'
+          foreach ($id in @($ids)) {
+            if (-not [string]::IsNullOrWhiteSpace($id)) {
+              Write-Host "Deleting intermediate CI artifact $id..."
+              gh api -X DELETE "repos/$($env:GITHUB_REPOSITORY)/actions/artifacts/$id" *> $null
+            }
+          }

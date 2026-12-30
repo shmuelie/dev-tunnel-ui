@@ -191,7 +191,7 @@ jobs:
             out/msix/DevTunnelUi_${{ matrix.platform }}.msix
             out/msix/DevTunnelUi_${{ matrix.platform }}.appxsym
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 1
 
   build-tui:
     needs: validate
@@ -288,12 +288,13 @@ jobs:
           name: DevTunnelUi-tui-${{ matrix.rid }}
           path: out/tui-dist/*
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 1
 
   release:
     needs: [ validate, build, build-tui ]
     runs-on: windows-latest
     permissions:
+      actions: write
       contents: write
       id-token: write
       attestations: write
@@ -490,7 +491,7 @@ jobs:
           name: DevTunnelUi-${{ needs.validate.outputs.tag }}-release
           path: out/release/*
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 1
 
       - name: Attest build provenance
         if: github.event.repository.private == false
@@ -571,4 +572,30 @@ jobs:
           node scripts/Ci/Submit-MicrosoftStore.mjs
           if ($LASTEXITCODE -ne 0) {
             throw "Partner Center submission failed with exit code $LASTEXITCODE."
+          }
+
+      - name: Delete intermediate workflow artifacts
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          RELEASE_PUBLISHED: ${{ (github.event_name == 'push' || inputs.publish_release == true) && 'true' || 'false' }}
+          RELEASE_ARTIFACT_NAME: DevTunnelUi-${{ needs.validate.outputs.tag }}-release
+        run: |
+          Set-StrictMode -Version Latest
+          $ErrorActionPreference = 'Continue'
+          $artifacts = gh api --paginate "repos/$($env:GITHUB_REPOSITORY)/actions/runs/$($env:GITHUB_RUN_ID)/artifacts?per_page=100" --jq '.artifacts[] | select(.expired == false) | "\(.id)\t\(.name)"'
+          foreach ($entry in @($artifacts)) {
+            if ([string]::IsNullOrWhiteSpace($entry)) { continue }
+            $parts = $entry -split "`t", 2
+            if ($parts.Count -lt 2) { continue }
+            $id = $parts[0]
+            $name = $parts[1]
+            $isIntermediate = ($name -like 'DevTunnelUi-*-msix') -or ($name -like 'DevTunnelUi-tui-*')
+            $isPublishedReleaseBundle = ($env:RELEASE_PUBLISHED -eq 'true') -and ($name -eq $env:RELEASE_ARTIFACT_NAME)
+            if ($isIntermediate -or $isPublishedReleaseBundle) {
+              Write-Host "Deleting release workflow artifact '$name' ($id)..."
+              gh api -X DELETE "repos/$($env:GITHUB_REPOSITORY)/actions/artifacts/$id" *> $null
+            }
           }
