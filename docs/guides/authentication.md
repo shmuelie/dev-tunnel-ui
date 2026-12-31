@@ -31,7 +31,7 @@ Open the **Account** page to sign in using any of the following options:
 
 By default, **Share DPAPI token cache with `devtunnel.exe` CLI** is enabled in **Settings**:
 
-- **Shared mode (default)**: Microsoft Entra ID tokens are stored in `%USERPROFILE%\AppData\Local\DevTunnels` using the same public client ID as `devtunnel.exe` (`c0df98ca-23b4-4bce-bb9f-72039b28d3a5`, no client secret). Signing in once works across DevTunnel UI, `devtunnel.exe`, and external `dtssh`.
+- **Shared mode (default)**: Microsoft Entra ID tokens are stored in `%USERPROFILE%\AppData\Local\DevTunnels` using the same public client ID as `devtunnel.exe` (`c0df98ca-23b4-4bce-bb9f-72039b28d3a5`, no client secret). Signing in once works across DevTunnel UI, `devtunnel.exe`, and external [`dtssh`](https://github.com/zhzy0077/dtssh).
 - **Isolated mode**: Turning off cache sharing stores tokens under `%LOCALAPPDATA%\DevTunnelUi\tokens` so UI and CLI sign-in states remain completely separate. The built-in `devtunnelui-ssh.exe` ProxyCommand helper reads DevTunnel UI's setting automatically and works in **both** shared and isolated modes.
 
 GitHub device-flow tokens are always stored DPAPI-encrypted under `%LOCALAPPDATA%\DevTunnelUi\tokens`.

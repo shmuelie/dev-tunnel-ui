@@ -16,7 +16,8 @@ public sealed record UserModeSshStatus(
     string ConfigPath,
     string AuthorizedKeysPath,
     string? LastError,
-    IReadOnlyList<string> RecentLogs);
+    IReadOnlyList<string> RecentLogs,
+    IReadOnlyList<SshHostKeyFingerprint>? HostKeyFingerprints = null);
 
 public interface IUserModeSshProcessHandle : IAsyncDisposable
 {
@@ -125,6 +126,11 @@ public sealed class UserModeSshServerManager : IUserModeSshServerManager
     {
         get
         {
+            string hostKeyPublicPath = Path.Combine(workDirectory, "ssh_host_ed25519_key.pub");
+            IReadOnlyList<SshHostKeyFingerprint> fingerprints = isSupported
+                ? OpenSshHostKeyFingerprintReader.ReadFromFiles([hostKeyPublicPath])
+                : [];
+
             lock (logSync)
             {
                 bool running = activeHandle is { HasExited: false };
@@ -136,7 +142,8 @@ public sealed class UserModeSshServerManager : IUserModeSshServerManager
                     ConfigPath: activeConfigPath,
                     AuthorizedKeysPath: activeAuthorizedKeysPath,
                     LastError: lastError,
-                    RecentLogs: recentLogs.ToArray());
+                    RecentLogs: recentLogs.ToArray(),
+                    HostKeyFingerprints: fingerprints);
             }
         }
     }

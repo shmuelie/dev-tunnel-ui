@@ -154,14 +154,6 @@ public sealed class StartupAutoHostCoordinator : IRecipient<NetworkReconnectedMe
 
                 try
                 {
-                    if (IsMachineUserModeSshTunnel(settings, entry) && userModeSshManager is { IsSupported: true })
-                    {
-                        await userModeSshManager.StartAsync(
-                            preferredPort: settings.UserModeSshPort,
-                            configuredSshdPath: settings.UserModeSshdExecutablePath,
-                            cancellationToken: cancellationToken).ConfigureAwait(false);
-                    }
-
                     Tunnel? tunnel = await managementService.GetTunnelAsync(
                         entry.TunnelId,
                         entry.ClusterId,
@@ -175,6 +167,35 @@ public sealed class StartupAutoHostCoordinator : IRecipient<NetworkReconnectedMe
                         traceBuffer.Log(TraceEventType.Warning, "AutoHost", notFound);
                         failures.Add(notFound);
                         continue;
+                    }
+
+                    if (IsMachineSshTunnel(settings, entry))
+                    {
+                        // In UserMode we know the exact loopback port userModeSshManager will bind;
+                        // in SystemService mode fail closed across all forwarded ports on the tunnel
+                        // so stale pinned DefaultPorts metadata can never bypass an anonymous port ACL.
+                        ushort? sshPort = settings.MachineSshHostMode == MachineSshHostMode.UserMode
+                            ? settings.UserModeSshPort
+                            : null;
+                        SshTunnelAccessAssessment assessment = SshTunnelAccessEvaluator.Evaluate(
+                            tunnel,
+                            activeSshPort: sshPort,
+                            isSystemServiceMode: settings.MachineSshHostMode == MachineSshHostMode.SystemService);
+                        if (assessment.BlocksSshHosting)
+                        {
+                            string blocked = $"{label}: skipped SSH auto-host because anonymous access is enabled on this tunnel.";
+                            traceBuffer.Log(TraceEventType.Warning, "AutoHost", blocked);
+                            failures.Add(blocked);
+                            continue;
+                        }
+                    }
+
+                    if (IsMachineUserModeSshTunnel(settings, entry) && userModeSshManager is { IsSupported: true })
+                    {
+                        await userModeSshManager.StartAsync(
+                            preferredPort: settings.UserModeSshPort,
+                            configuredSshdPath: settings.UserModeSshdExecutablePath,
+                            cancellationToken: cancellationToken).ConfigureAwait(false);
                     }
 
                     await sessionManager.StartHostingAsync(tunnel, settings.AutoReconnect, cancellationToken).ConfigureAwait(false);
@@ -224,12 +245,15 @@ public sealed class StartupAutoHostCoordinator : IRecipient<NetworkReconnectedMe
         }
     }
 
-    private static bool IsMachineUserModeSshTunnel(AppSettings settings, PinnedTunnelEntry entry) =>
-        settings.MachineSshHostMode == MachineSshHostMode.UserMode
-        && !string.IsNullOrWhiteSpace(settings.MachineSshTunnelId)
+    private static bool IsMachineSshTunnel(AppSettings settings, PinnedTunnelEntry entry) =>
+        !string.IsNullOrWhiteSpace(settings.MachineSshTunnelId)
         && string.Equals(settings.MachineSshTunnelId, entry.TunnelId, StringComparison.OrdinalIgnoreCase)
         && (string.IsNullOrWhiteSpace(settings.MachineSshClusterId)
             || string.Equals(settings.MachineSshClusterId, entry.ClusterId, StringComparison.OrdinalIgnoreCase));
+
+    private static bool IsMachineUserModeSshTunnel(AppSettings settings, PinnedTunnelEntry entry) =>
+        settings.MachineSshHostMode == MachineSshHostMode.UserMode
+        && IsMachineSshTunnel(settings, entry);
 
     private static bool IsTransientNetworkError(Exception ex)
     {

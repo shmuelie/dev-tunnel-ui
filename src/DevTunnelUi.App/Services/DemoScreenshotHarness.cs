@@ -886,7 +886,15 @@ internal static class DemoScreenshotHarness
                 ActiveAuthorizedKeysPath: @"C:\Users\alex\.ssh\authorized_keys",
                 ActiveAuthorizedKeysExists: true,
                 SuggestedUsernames: ["alex"],
-                SummaryText: "Windows OpenSSH Server (sshd) is installed and running on Port 22.");
+                SummaryText: "Windows OpenSSH Server (sshd) is installed and running on Port 22.",
+                HostKeyFingerprints:
+                [
+                    new SshHostKeyFingerprint(
+                        "ssh-ed25519",
+                        "ED25519",
+                        "SHA256:47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU",
+                        @"C:\ProgramData\ssh\ssh_host_ed25519_key.pub"),
+                ]);
 
         public Task<string> AppendStandardUserAuthorizedKeyAsync(string publicKey, CancellationToken cancellationToken = default) =>
             Task.FromResult(@"C:\Users\alex\.ssh\authorized_keys");
@@ -906,6 +914,14 @@ internal static class DemoScreenshotHarness
             [
                 "Server listening on 127.0.0.1 port 2222.",
                 "Accepted publickey for alex from 127.0.0.1 port 53104 ssh2: ED25519 SHA256:demoKeyFingerprint",
+            ],
+            HostKeyFingerprints:
+            [
+                new SshHostKeyFingerprint(
+                    "ssh-ed25519",
+                    "ED25519",
+                    "SHA256:47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU",
+                    @"C:\Users\alex\AppData\Local\DevTunnelUi\ssh\ssh_host_ed25519_key.pub"),
             ]);
 
         public event EventHandler? StatusChanged;

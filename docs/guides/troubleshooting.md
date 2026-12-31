@@ -26,7 +26,7 @@ Open **Quotas & Logs** in the navigation rail to inspect:
 
 ### Sign-In Expired or Silent Auth Fails
 - Open the **Account** page and sign in again (the tray icon switches to the warning state when a token expires).
-- If `devtunnel.exe` or an external `dtssh` binary reports authentication errors while DevTunnel UI is signed in, verify **Share DPAPI token cache with `devtunnel.exe` CLI** is enabled in **Settings**. (The built-in `devtunnelui-ssh.exe` helper works in both shared and isolated cache modes.)
+- If `devtunnel.exe` or an external [`dtssh`](https://github.com/zhzy0077/dtssh) binary reports authentication errors while DevTunnel UI is signed in, verify **Share DPAPI token cache with `devtunnel.exe` CLI** is enabled in **Settings**. (The built-in `devtunnelui-ssh.exe` helper works in both shared and isolated cache modes.)
 
 ### Tunnel Fails to Host or Connect
 - Check the warning banner on **Active Sessions** and filter **Quotas & Logs** to **Warning** or **Error** for the exact relay exception.

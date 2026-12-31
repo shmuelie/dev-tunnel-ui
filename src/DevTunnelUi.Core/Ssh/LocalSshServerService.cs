@@ -45,7 +45,8 @@ public sealed record LocalSshServerStatus(
     string ActiveAuthorizedKeysPath,
     bool ActiveAuthorizedKeysExists,
     IReadOnlyList<string> SuggestedUsernames,
-    string SummaryText)
+    string SummaryText,
+    IReadOnlyList<SshHostKeyFingerprint>? HostKeyFingerprints = null)
 {
     public bool IsReadyForSystemHosting =>
         IsOpenSshServerInstalled && ServiceState == SshdServiceState.Running;
@@ -137,6 +138,18 @@ public sealed partial class LocalSshServerService : ILocalSshServerService
                 PasswordAuthentication: null,
                 HasAdminAuthorizedKeysMatch: false);
 
+            List<string> unixKeyCandidates = [];
+            foreach (string fileName in OpenSshHostKeyFingerprintReader.DefaultHostPublicKeyFileNames)
+            {
+                unixKeyCandidates.Add(Path.Combine(programDataPath, "ssh", fileName));
+                unixKeyCandidates.Add($"/etc/ssh/{fileName}");
+            }
+
+            IReadOnlyList<SshHostKeyFingerprint> unixFingerprints = OpenSshHostKeyFingerprintReader.ReadFromFiles(
+                unixKeyCandidates,
+                fileExists,
+                readAllText);
+
             return new LocalSshServerStatus(
                 IsOpenSshServerInstalled: false,
                 SshdExecutablePath: null,
@@ -147,7 +160,8 @@ public sealed partial class LocalSshServerService : ILocalSshServerService
                 ActiveAuthorizedKeysPath: userKeysPath,
                 ActiveAuthorizedKeysExists: fileExists(userKeysPath),
                 SuggestedUsernames: usernames,
-                SummaryText: "Local OpenSSH Server management is Windows-only; configure your system sshd directly and host its port via Dev Tunnel.");
+                SummaryText: "Local OpenSSH Server management is Windows-only; configure your system sshd directly and host its port via Dev Tunnel.",
+                HostKeyFingerprints: unixFingerprints);
         }
 
         string? sshdPath = sshdCandidatePaths.FirstOrDefault(fileExists);
@@ -156,6 +170,7 @@ public sealed partial class LocalSshServerService : ILocalSshServerService
 
         string configPath = Path.Combine(programDataPath, "ssh", "sshd_config");
         SshdConfigInfo config = InspectSshdConfig(configPath);
+        IReadOnlyList<SshHostKeyFingerprint> hostKeyFingerprints = InspectHostKeyFingerprints(config);
 
         bool useAdminKeys = identity.IsLocalAdministrator
             && (config.HasAdminAuthorizedKeysMatch || !config.ConfigReadable || !config.ConfigExists);
@@ -181,7 +196,37 @@ public sealed partial class LocalSshServerService : ILocalSshServerService
             ActiveAuthorizedKeysPath: authorizedKeysPath,
             ActiveAuthorizedKeysExists: authorizedKeysExists,
             SuggestedUsernames: usernames,
-            SummaryText: summary);
+            SummaryText: summary,
+            HostKeyFingerprints: hostKeyFingerprints);
+    }
+
+    private IReadOnlyList<SshHostKeyFingerprint> InspectHostKeyFingerprints(SshdConfigInfo config)
+    {
+        List<string> candidatePublicKeyPaths = [];
+
+        if (config.HostKeyPaths is { Count: > 0 })
+        {
+            foreach (string rawHostKey in config.HostKeyPaths)
+            {
+                string expanded = rawHostKey
+                    .Replace("__PROGRAMDATA__", programDataPath, StringComparison.OrdinalIgnoreCase)
+                    .Replace('/', Path.DirectorySeparatorChar);
+                string pubPath = expanded.EndsWith(".pub", StringComparison.OrdinalIgnoreCase)
+                    ? expanded
+                    : $"{expanded}.pub";
+                candidatePublicKeyPaths.Add(pubPath);
+            }
+        }
+        else
+        {
+            string sshDir = Path.Combine(programDataPath, "ssh");
+            foreach (string fileName in OpenSshHostKeyFingerprintReader.DefaultHostPublicKeyFileNames)
+            {
+                candidatePublicKeyPaths.Add(Path.Combine(sshDir, fileName));
+            }
+        }
+
+        return OpenSshHostKeyFingerprintReader.ReadFromFiles(candidatePublicKeyPaths, fileExists, readAllText);
     }
 
     public async Task<string> AppendStandardUserAuthorizedKeyAsync(
