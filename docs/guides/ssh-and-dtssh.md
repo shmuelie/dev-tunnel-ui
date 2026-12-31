@@ -5,18 +5,18 @@ description: Configure OpenSSH ProxyCommand entries in ~/.ssh/config and launch 
 
 # SSH & `dtssh` Integration
 
-DevTunnel UI includes an always-visible **SSH** workspace with two modes:
+DevTunnel UI includes an always-visible **SSH** workspace with two modes (external `dtssh` references use [`zhzy0077/dtssh`](https://github.com/zhzy0077/dtssh) CLI syntax: `dtssh devtunnel connect <tunnel> --port <port>`):
 
-1. **This Machine (Host)** — Guided setup to expose *this* Windows machine over SSH via a private, owner-only Dev Tunnel, with **elevation-free user-mode `sshd`** (default, loopback `127.0.0.1` with per-user Ed25519 host key and Job Object lifecycle) or **Windows OpenSSH Server (`sshd` service)** diagnostics and optional UAC setup helpers, plus live client snippets (`dtssh`, `devtunnel connect` + `ssh`, and VS Code Remote - SSH).
+1. **This Machine (Host)** — Guided setup to expose *this* Windows machine over SSH via a private, owner-only Dev Tunnel, with **elevation-free user-mode `sshd`** (default, loopback `127.0.0.1` with per-user Ed25519 host key and Job Object lifecycle) or **Windows OpenSSH Server (`sshd` service)** diagnostics and optional UAC setup helpers, owner-only tunnel access checks, SHA-256 host key fingerprint display, and live client snippets ([`dtssh`](https://github.com/zhzy0077/dtssh), `devtunnel connect` + `ssh`, and VS Code Remote - SSH).
 2. **Remote Hosts (`dtssh`)** — Manage outbound `~/.ssh/config` `Host` entries and launch SSH terminals to remote Dev Tunnels.
 
 ## Built-In `ProxyCommand` (`devtunnelui-ssh.exe`)
 
-DevTunnel UI ships with a built-in Native AOT OpenSSH `ProxyCommand` helper (`devtunnelui-ssh.exe`, registered as an upgrade-safe MSIX App Execution Alias) that reuses your DevTunnel UI sign-in automatically — no separate `dtssh` installation is required.
+DevTunnel UI ships with a built-in Native AOT OpenSSH `ProxyCommand` helper (`devtunnelui-ssh.exe`, registered as an upgrade-safe MSIX App Execution Alias) that reuses your DevTunnel UI sign-in automatically — no separate [`dtssh`](https://github.com/zhzy0077/dtssh) installation is required.
 
-1. Leave **Custom dtssh executable path** blank in **Settings** to use the built-in `devtunnelui-ssh.exe` helper (or point it to an external `dtssh` binary to override).
+1. Leave **Custom dtssh executable path** blank in **Settings** to use the built-in `devtunnelui-ssh.exe` helper (or point it to an external [`dtssh`](https://github.com/zhzy0077/dtssh) binary to override).
 2. Optionally set a default **Connect timeout (seconds)** in **Settings** (`--connect-timeout`).
-3. If you override with an external `dtssh` binary, keep **Share DPAPI token cache with `devtunnel.exe` CLI** enabled in **Settings** so sign-in stays aligned. The built-in `devtunnelui-ssh.exe` works in both shared and app-isolated token cache modes.
+3. If you override with an external [`dtssh`](https://github.com/zhzy0077/dtssh) binary, keep **Share DPAPI token cache with `devtunnel.exe` CLI** enabled in **Settings** so sign-in stays aligned. The built-in `devtunnelui-ssh.exe` works in both shared and app-isolated token cache modes.
 
 ## Hosting SSH on This Machine
 
@@ -26,8 +26,10 @@ Open **SSH** → **This Machine (Host)** to:
   - **User-mode (No Elevation — Default)**: Launches Windows' `sshd.exe` as your current user on loopback (`127.0.0.1`, default port `2222`), with an auto-generated per-user Ed25519 host key under `%LOCALAPPDATA%\DevTunnelUi\ssh\` and your `%USERPROFILE%\.ssh\authorized_keys` — no UAC prompt, no `%ProgramData%\ssh\` changes, and no Windows Firewall changes.
   - **Windows Service**: Inspects `OpenSSH.Server` installation, `sshd` service state/startup type, effective `%ProgramData%\ssh\sshd_config` port, and `administrators_authorized_keys` ACL requirements without elevation, with optional UAC-elevated one-click actions and copyable PowerShell commands.
 - **Authorize client public keys**: Paste an OpenSSH public key (`ssh-ed25519`, `ssh-rsa`, `ecdsa-sha2-*`) to append safely.
-- **Create or select a private Dev Tunnel**: Newly created machine SSH tunnels always enforce owner-only access (`AllowAnonymous = false`), forward your active SSH port, and can opt into **Auto-host on startup**.
-- **Copy client snippets**: Ready-to-copy `dtssh` `~/.ssh/config`, `devtunnel connect` + `ssh`, and **VS Code Remote - SSH** commands stay synchronized with your selected tunnel target, port, and Windows username.
+- **Create or select a private Dev Tunnel**: Newly created machine SSH tunnels always enforce owner-only access (`AllowAnonymous = false`), forward your active SSH port, and can opt into **Auto-host on startup**. When selecting an existing tunnel (or auto-hosting at startup), DevTunnel UI checks both tunnel-level and port-level access control rules:
+  - **Anonymous tunnels are blocked** from SSH hosting and startup auto-host (with a one-click **Remove Anonymous Access** action for removable tunnel-level rules and a **Manage Access Control...** link).
+  - **Shared tunnels** (granting access to Organizations, Users, or Groups) display a warning — including a note when Windows Service `sshd` may permit password authentication.
+- **Verify the host key fingerprint & copy client snippets**: View and copy the active `sshd` SHA-256 host key fingerprint(s) (matching OpenSSH's first-connect prompt) alongside ready-to-copy [`dtssh`](https://github.com/zhzy0077/dtssh) `~/.ssh/config`, `devtunnel connect` + `ssh`, and **VS Code Remote - SSH** commands synchronized with your selected tunnel target, port, and Windows username.
 
 <figure class="app-screenshot">
   <a href="../../store/screenshots/03-ssh-host.png">

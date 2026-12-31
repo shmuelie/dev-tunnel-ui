@@ -68,7 +68,7 @@ When running on headless Linux without a D-Bus session or keyring (such as conta
 
 ## Built-In SSH ProxyCommand
 
-`devtunnel-ui` includes a built-in OpenSSH `ProxyCommand` bridge (`devtunnel-ui ssh-proxy`) backed by `DtsshProxyBridge`, so `~/.ssh/config` entries created from the TUI work on Windows, macOS, and Linux without installing a separate `dtssh` binary:
+`devtunnel-ui` includes a built-in OpenSSH `ProxyCommand` bridge (`devtunnel-ui ssh-proxy`) backed by `DtsshProxyBridge`, so `~/.ssh/config` entries created from the TUI work on Windows, macOS, and Linux without installing a separate [`dtssh`](https://github.com/zhzy0077/dtssh) binary:
 
 ```sshconfig
 Host dt-workstation
