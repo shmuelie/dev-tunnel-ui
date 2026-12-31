@@ -230,6 +230,142 @@ public sealed class StartupAutoHostTests
         tunnelsVm.Deactivate();
     }
 
+    [Fact]
+    public async Task Coordinator_RefusesToAutoHostAnonymousMachineSshTunnelAndDoesNotStartUserModeSshd()
+    {
+        WeakReferenceMessenger messenger = new();
+        FakeAuthService auth = new();
+        FakeTunnelManagementClient fakeMgmt = new();
+        fakeMgmt.Tunnels.Add(new Tunnel
+        {
+            TunnelId = "t-anon-ssh",
+            ClusterId = "usw2",
+            Name = "exposed-pc",
+            AccessControl = new TunnelAccessControl([
+                new TunnelAccessControlEntry
+                {
+                    Type = TunnelAccessControlEntryType.Anonymous,
+                    Scopes = [TunnelAccessScopes.Connect],
+                },
+            ]),
+        });
+
+        FakeManagementClientFactory mgmtFactory = new(fakeMgmt);
+        TraceSourceRingBuffer trace = new();
+        DevTunnelManagementService mgmt = new(mgmtFactory, trace);
+        TunnelSessionManager sessions = new(mgmt, mgmtFactory, new FakeTunnelConnectionFactory(), trace);
+        FakeUserModeSshServerManager userSsh = new();
+
+        InMemorySettingsStore settings = new();
+        await settings.SaveAsync(new AppSettings
+        {
+            MachineSshHostMode = MachineSshHostMode.UserMode,
+            UserModeSshPort = 2222,
+            MachineSshTunnelId = "t-anon-ssh",
+            MachineSshClusterId = "usw2",
+            PinnedTunnels =
+            [
+                new PinnedTunnelEntry
+                {
+                    TunnelId = "t-anon-ssh",
+                    ClusterId = "usw2",
+                    DisplayName = "exposed-pc",
+                    DefaultPorts = [2222],
+                    AutoHostOnStartup = true,
+                },
+            ],
+        });
+
+        using StartupAutoHostCoordinator coordinator = new(
+            settings,
+            auth,
+            mgmt,
+            sessions,
+            trace,
+            messenger,
+            userSsh);
+
+        StartupAutoHostResult result = await coordinator.RunStartupAutoHostAsync();
+
+        Assert.Equal(0, result.StartedCount);
+        Assert.Equal(0, userSsh.StartCalls);
+        Assert.Equal(0, sessions.ActiveHostCount);
+        string failure = Assert.Single(result.Failures);
+        Assert.Contains("anonymous access", failure, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Coordinator_SystemServiceMode_FailsClosedOnPortAnonymousAclEvenWithStalePinnedPorts()
+    {
+        WeakReferenceMessenger messenger = new();
+        FakeAuthService auth = new();
+        FakeTunnelManagementClient fakeMgmt = new();
+        fakeMgmt.Tunnels.Add(new Tunnel
+        {
+            TunnelId = "t-sys-ssh",
+            ClusterId = "usw2",
+            Name = "sys-pc",
+            Ports =
+            [
+                new TunnelPort
+                {
+                    PortNumber = 22,
+                    Protocol = "ssh",
+                    AccessControl = new TunnelAccessControl([
+                        new TunnelAccessControlEntry
+                        {
+                            Type = TunnelAccessControlEntryType.Anonymous,
+                            Scopes = [TunnelAccessScopes.Connect],
+                        },
+                    ]),
+                },
+                new TunnelPort
+                {
+                    PortNumber = 2222,
+                    AccessControl = new TunnelAccessControl([
+                        new TunnelAccessControlEntry
+                        {
+                            Type = TunnelAccessControlEntryType.Anonymous,
+                            Scopes = [TunnelAccessScopes.Connect],
+                            IsDeny = true,
+                        },
+                    ]),
+                },
+            ],
+        });
+
+        FakeManagementClientFactory mgmtFactory = new(fakeMgmt);
+        TraceSourceRingBuffer trace = new();
+        DevTunnelManagementService mgmt = new(mgmtFactory, trace);
+        TunnelSessionManager sessions = new(mgmt, mgmtFactory, new FakeTunnelConnectionFactory(), trace);
+
+        InMemorySettingsStore settings = new();
+        await settings.SaveAsync(new AppSettings
+        {
+            MachineSshHostMode = MachineSshHostMode.SystemService,
+            MachineSshTunnelId = "t-sys-ssh",
+            MachineSshClusterId = "usw2",
+            PinnedTunnels =
+            [
+                new PinnedTunnelEntry
+                {
+                    TunnelId = "t-sys-ssh",
+                    ClusterId = "usw2",
+                    DisplayName = "sys-pc",
+                    DefaultPorts = [2222], // stale port from earlier user-mode configuration
+                    AutoHostOnStartup = true,
+                },
+            ],
+        });
+
+        using StartupAutoHostCoordinator coordinator = new(settings, auth, mgmt, sessions, trace, messenger);
+        StartupAutoHostResult result = await coordinator.RunStartupAutoHostAsync();
+
+        Assert.Equal(0, result.StartedCount);
+        Assert.Equal(0, sessions.ActiveHostCount);
+        Assert.Contains("anonymous access", Assert.Single(result.Failures), StringComparison.OrdinalIgnoreCase);
+    }
+
     private sealed class FakeUserModeSshServerManager : IUserModeSshServerManager
     {
         public int StartCalls { get; private set; }

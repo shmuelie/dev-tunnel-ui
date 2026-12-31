@@ -204,4 +204,53 @@ public sealed class LocalSshServerTests
         Assert.Equal(Path.Combine("/home/dev", ".ssh", "authorized_keys"), status.ActiveAuthorizedKeysPath);
         Assert.Contains("Windows-only", status.SummaryText, StringComparison.OrdinalIgnoreCase);
     }
+
+    [Fact]
+    public void OpenSshHostKeyFingerprintReader_ComputesExactSha256AndHandlesCustomHostKeyPaths()
+    {
+        // Known 32-byte key blob -> verify exact OpenSSH SHA256:<unpadded-base64> format.
+        byte[] rawBlob = new byte[32];
+        for (int i = 0; i < rawBlob.Length; i++)
+        {
+            rawBlob[i] = (byte)(i + 1);
+        }
+
+        string b64Blob = Convert.ToBase64String(rawBlob);
+        string expectedFp = $"SHA256:{Convert.ToBase64String(System.Security.Cryptography.SHA256.HashData(rawBlob)).TrimEnd('=')}";
+
+        Assert.True(OpenSshHostKeyFingerprintReader.TryParsePublicKeyLine(
+            $"ssh-ed25519 {b64Blob} host@pc",
+            @"C:\ProgramData\ssh\ssh_host_ed25519_key.pub",
+            out SshHostKeyFingerprint? fp));
+        Assert.NotNull(fp);
+        Assert.Equal("ED25519", fp!.AlgorithmLabel);
+        Assert.Equal(expectedFp, fp.Sha256Fingerprint);
+        Assert.DoesNotContain("=", fp.Sha256Fingerprint);
+        Assert.Equal($"ED25519  {expectedFp}", fp.DisplayLine);
+
+        // Reject comments, malformed base64, and unsupported key types.
+        Assert.False(OpenSshHostKeyFingerprintReader.TryParsePublicKeyLine("# comment", "a.pub", out _));
+        Assert.False(OpenSshHostKeyFingerprintReader.TryParsePublicKeyLine("ssh-ed25519 !!!invalid!!!", "a.pub", out _));
+        Assert.False(OpenSshHostKeyFingerprintReader.TryParsePublicKeyLine($"ssh-dss {b64Blob}", "a.pub", out _));
+
+        // Verify SshdConfigParser extracts HostKey and LocalSshServerService expands __PROGRAMDATA__.
+        string customPub = Path.Combine(@"C:\ProgramData", "ssh", "custom_ed25519_key.pub");
+        string cfgPath = Path.Combine(@"C:\ProgramData", "ssh", "sshd_config");
+        LocalSshServerService svc = new(
+            fileExists: p => string.Equals(p, cfgPath, StringComparison.OrdinalIgnoreCase)
+                             || string.Equals(p, customPub, StringComparison.OrdinalIgnoreCase),
+            readAllText: p => string.Equals(p, cfgPath, StringComparison.OrdinalIgnoreCase)
+                ? "HostKey __PROGRAMDATA__/ssh/custom_ed25519_key\n"
+                : $"ssh-ed25519 {b64Blob} custom-host\n",
+            queryService: _ => new SshdServiceProbeResult(true, SshdServiceState.Running, SshdServiceStartType.Automatic),
+            getIdentity: () => new LocalUserIdentityInfo("alice", null, IsLocalAdministrator: false),
+            programDataPath: @"C:\ProgramData",
+            userProfilePath: @"C:\Users\alice",
+            sshdCandidatePaths: []);
+
+        LocalSshServerStatus status = svc.Inspect();
+        SshHostKeyFingerprint detected = Assert.Single(status.HostKeyFingerprints!);
+        Assert.Equal(expectedFp, detected.Sha256Fingerprint);
+        Assert.Equal(customPub, detected.SourcePath);
+    }
 }

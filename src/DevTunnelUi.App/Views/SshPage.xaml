@@ -265,6 +265,42 @@
                             Severity="Warning"
                             Visibility="{x:Bind conv:XamlBind.Visible(HostViewModel.HasStaleTunnelWarning), Mode=OneWay}" />
 
+                        <InfoBar
+                            Title="{x:Bind HostViewModel.AccessControlWarningTitle, Mode=OneWay}"
+                            AutomationProperties.LiveSetting="Assertive"
+                            IsClosable="False"
+                            IsOpen="{x:Bind HostViewModel.IsSelectedTunnelBlockedForSsh, Mode=OneWay}"
+                            Message="{x:Bind HostViewModel.AccessControlWarningText, Mode=OneWay}"
+                            Severity="Error"
+                            Visibility="{x:Bind conv:XamlBind.Visible(HostViewModel.IsSelectedTunnelBlockedForSsh), Mode=OneWay}">
+                            <InfoBar.Content>
+                                <ctk:WrapPanel Padding="0,0,0,12" HorizontalSpacing="8" VerticalSpacing="6">
+                                    <Button
+                                        Command="{x:Bind HostViewModel.RemoveAnonymousAccessCommand}"
+                                        Content="Remove Anonymous Access"
+                                        Style="{StaticResource AccentButtonStyle}"
+                                        Visibility="{x:Bind conv:XamlBind.Visible(HostViewModel.CanRemoveTunnelAnonymousRule), Mode=OneWay}" />
+                                    <Button
+                                        Command="{x:Bind HostViewModel.ManageAccessControlCommand}"
+                                        Content="Manage Access Control..." />
+                                </ctk:WrapPanel>
+                            </InfoBar.Content>
+                        </InfoBar>
+
+                        <InfoBar
+                            Title="{x:Bind HostViewModel.AccessControlWarningTitle, Mode=OneWay}"
+                            IsClosable="False"
+                            IsOpen="{x:Bind HostViewModel.IsSharedAccessWarning, Mode=OneWay}"
+                            Message="{x:Bind HostViewModel.AccessControlWarningText, Mode=OneWay}"
+                            Severity="Warning"
+                            Visibility="{x:Bind conv:XamlBind.Visible(HostViewModel.IsSharedAccessWarning), Mode=OneWay}">
+                            <InfoBar.ActionButton>
+                                <Button
+                                    Command="{x:Bind HostViewModel.ManageAccessControlCommand}"
+                                    Content="Manage Access Control..." />
+                            </InfoBar.ActionButton>
+                        </InfoBar>
+
                         <StackPanel
                             Spacing="10"
                             Visibility="{x:Bind conv:XamlBind.Collapsed(HostViewModel.IsSignedOut), Mode=OneWay}">
@@ -309,7 +345,7 @@
                                     MinWidth="0"
                                     VerticalAlignment="Center"
                                     AutomationProperties.Name="Auto-host this machine SSH tunnel on startup"
-                                    IsEnabled="{x:Bind HostViewModel.HasSelectedTunnel, Mode=OneWay}"
+                                    IsEnabled="{x:Bind HostViewModel.CanEnableAutoHost, Mode=OneWay}"
                                     IsOn="{x:Bind HostViewModel.AutoHostOnStartup, Mode=TwoWay}"
                                     OffContent="Auto-host on startup: Off"
                                     OnContent="Auto-host on startup: On" />
@@ -346,6 +382,28 @@
                                 Content="Prefer global tunnel name"
                                 IsChecked="{x:Bind HostViewModel.PreferGlobalTunnelName, Mode=TwoWay}" />
                         </ctk:WrapPanel>
+
+                        <StackPanel Spacing="4">
+                            <Grid>
+                                <TextBlock FontWeight="SemiBold" Text="Host Key Fingerprint (verify on first connect)" />
+                                <Button
+                                    HorizontalAlignment="Right"
+                                    Command="{x:Bind HostViewModel.CopyHostKeyFingerprintsCommand}"
+                                    Content="Copy Fingerprint" />
+                            </Grid>
+                            <TextBlock
+                                Style="{StaticResource SubtleLabelStyle}"
+                                Text="Compare this SHA-256 fingerprint when OpenSSH asks to confirm the host key on your first connection."
+                                TextWrapping="Wrap" />
+                            <TextBox
+                                AcceptsReturn="True"
+                                AutomationProperties.Name="Local SSH host key SHA-256 fingerprint"
+                                FontFamily="Cascadia Mono, Consolas"
+                                FontSize="12"
+                                IsReadOnly="True"
+                                Text="{x:Bind HostViewModel.HostKeyFingerprintsText, Mode=OneWay}"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
 
                         <StackPanel Spacing="4">
                             <Grid>

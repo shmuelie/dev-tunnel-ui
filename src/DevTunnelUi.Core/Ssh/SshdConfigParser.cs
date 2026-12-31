@@ -10,7 +10,8 @@ public sealed record SshdConfigInfo(
     bool? PubkeyAuthentication,
     bool? PasswordAuthentication,
     bool HasAdminAuthorizedKeysMatch,
-    string? ReadError = null);
+    string? ReadError = null,
+    IReadOnlyList<string>? HostKeyPaths = null);
 
 public static class SshdConfigParser
 {
@@ -26,6 +27,7 @@ public static class SshdConfigParser
         bool inMatchBlock = false;
         bool inAdminMatch = false;
         bool hasAdminAuthorizedKeysMatch = false;
+        List<string> hostKeyPaths = [];
 
         foreach (string rawLine in content.Split(["\r\n", "\n"], StringSplitOptions.None))
         {
@@ -80,6 +82,15 @@ public static class SshdConfigParser
             {
                 passwordAuth = parsedPassword;
             }
+            else if (string.Equals(key, "HostKey", StringComparison.OrdinalIgnoreCase))
+            {
+                string cleanedPath = value.Trim().Trim('"');
+                if (!string.IsNullOrWhiteSpace(cleanedPath)
+                    && !hostKeyPaths.Contains(cleanedPath, StringComparer.OrdinalIgnoreCase))
+                {
+                    hostKeyPaths.Add(cleanedPath);
+                }
+            }
         }
 
         return new SshdConfigInfo(
@@ -89,7 +100,8 @@ public static class SshdConfigParser
             EffectivePort: port ?? DefaultPort,
             PubkeyAuthentication: pubkeyAuth,
             PasswordAuthentication: passwordAuth,
-            HasAdminAuthorizedKeysMatch: hasAdminAuthorizedKeysMatch);
+            HasAdminAuthorizedKeysMatch: hasAdminAuthorizedKeysMatch,
+            HostKeyPaths: hostKeyPaths);
     }
 
     private static string StripComment(string line)

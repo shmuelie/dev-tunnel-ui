@@ -40,8 +40,10 @@ internal sealed class SshTabView : View, ITuiTabView
     private readonly TextField newTunnelNameField;
     private readonly TextField clientUserField;
     private readonly CheckBox autoHostCheck;
+    private readonly Label accessWarningLabel;
     private readonly Label hostingStatusLabel;
     private readonly Button toggleHostingBtn;
+    private readonly Button removeAnonBtn;
     private readonly ReadOnlyLinesView hostSnippetView;
     private readonly Button startUserSshdBtn;
     private readonly Button stopUserSshdBtn;
@@ -166,9 +168,10 @@ internal sealed class SshTabView : View, ITuiTabView
         newTunnelNameField = new() { X = 11, Y = 0, Width = Dim.Fill(12), Text = hostVm.NewTunnelName };
         Button createMachineBtn = new() { Text = "Create", X = Pos.AnchorEnd(10), Y = 0 };
 
-        machineTunnelList = new() { X = 1, Y = 2, Width = Dim.Fill(1), Height = Dim.Fill(8) };
+        machineTunnelList = new() { X = 1, Y = 2, Width = Dim.Fill(1), Height = Dim.Fill(9) };
         machineTunnelList.SetSource(machineTunnelLabels);
 
+        accessWarningLabel = new() { X = 1, Y = Pos.AnchorEnd(7), Width = Dim.Fill(1), Text = string.Empty };
         hostingStatusLabel = new() { X = 1, Y = Pos.AnchorEnd(6), Width = Dim.Fill(1), Text = hostVm.HostingStatusText };
         autoHostCheck = new() { Text = "Auto-host on startup", X = 1, Y = Pos.AnchorEnd(5), Value = CheckState.UnChecked };
         Label clientUserLbl = new() { Text = "SSH User:", X = 1, Y = Pos.AnchorEnd(4) };
@@ -176,6 +179,7 @@ internal sealed class SshTabView : View, ITuiTabView
 
         toggleHostingBtn = new() { Text = hostVm.HostActionButtonText, X = 1, Y = Pos.AnchorEnd(2) };
         Button manageAclBtn = new() { Text = "ACLs", X = Pos.Right(toggleHostingBtn) + 1, Y = Pos.AnchorEnd(2) };
+        removeAnonBtn = new() { Text = "Remove Anon", X = Pos.Right(manageAclBtn) + 1, Y = Pos.AnchorEnd(2), Visible = false };
 
         startUserSshdBtn = new()
         {
@@ -194,8 +198,8 @@ internal sealed class SshTabView : View, ITuiTabView
 
         machinePane.Add(
             newNameLbl, newTunnelNameField, createMachineBtn,
-            machineTunnelList, hostingStatusLabel, autoHostCheck,
-            clientUserLbl, clientUserField, toggleHostingBtn, manageAclBtn,
+            machineTunnelList, accessWarningLabel, hostingStatusLabel, autoHostCheck,
+            clientUserLbl, clientUserField, toggleHostingBtn, manageAclBtn, removeAnonBtn,
             startUserSshdBtn, stopUserSshdBtn);
 
         FrameView snippetsPane = new()
@@ -284,6 +288,7 @@ internal sealed class SshTabView : View, ITuiTabView
         createMachineBtn.Accepting += (_, e) => { e.Handled = true; _ = hostVm.CreateMachineTunnelCommand.ExecuteAsync(null); };
         toggleHostingBtn.Accepting += (_, e) => { e.Handled = true; _ = hostVm.ToggleHostingCommand.ExecuteAsync(null); };
         manageAclBtn.Accepting += (_, e) => { e.Handled = true; hostVm.ManageAccessControlCommand.Execute(null); };
+        removeAnonBtn.Accepting += (_, e) => { e.Handled = true; _ = hostVm.RemoveAnonymousAccessCommand.ExecuteAsync(null); };
         startUserSshdBtn.Accepting += (_, e) => { e.Handled = true; _ = hostVm.StartUserModeSshdCommand.ExecuteAsync(null); };
         stopUserSshdBtn.Accepting += (_, e) => { e.Handled = true; _ = hostVm.StopUserModeSshdCommand.ExecuteAsync(null); };
 
@@ -448,14 +453,27 @@ internal sealed class SshTabView : View, ITuiTabView
                 ? $"{hostVm.SystemSshdSummaryText} | User-mode: {hostVm.UserModeSshdStatusText}"
                 : hostVm.SystemSshdSummaryText;
 
+            accessWarningLabel.Text = hostVm.HasAccessControlWarning
+                ? $"! {hostVm.AccessControlWarningTitle}"
+                : string.Empty;
             hostingStatusLabel.Text = $"Status: {hostVm.HostingStatusText} (port {hostVm.ActiveSshPort})";
             toggleHostingBtn.Text = hostVm.HostActionButtonText;
-            toggleHostingBtn.Enabled = hostVm.HasSelectedTunnel;
+            toggleHostingBtn.Enabled = hostVm.ToggleHostingCommand.CanExecute(null);
+            removeAnonBtn.Visible = hostVm.IsSelectedTunnelBlockedForSsh && hostVm.CanRemoveTunnelAnonymousRule;
+            removeAnonBtn.Enabled = hostVm.RemoveAnonymousAccessCommand.CanExecute(null);
+            autoHostCheck.Enabled = hostVm.CanEnableAutoHost;
             autoHostCheck.Value = hostVm.AutoHostOnStartup ? CheckState.Checked : CheckState.UnChecked;
 
+            string fingerprintSection = $"""
+                # Host Key Fingerprint (verify on first connect)
+                {hostVm.HostKeyFingerprintsText}
+                """;
+
             hostSnippetView.SetText(string.IsNullOrWhiteSpace(hostVm.DtsshConfigSnippet)
-                ? "Select or create a machine tunnel to generate client SSH snippets."
+                ? $"{fingerprintSection}\n\nSelect or create a machine tunnel to generate client SSH snippets."
                 : $"""
+                  {fingerprintSection}
+
                   # ~/.ssh/config
                   {hostVm.DtsshConfigSnippet}
 

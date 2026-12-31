@@ -39,6 +39,7 @@ public sealed partial class SshHostViewModel
     private bool subscribed;
     private bool suppressCallbacks;
     private LocalSshServerStatus? lastSystemStatus;
+    private UserModeSshStatus? lastUserModeStatus;
 
     public SshHostViewModel(
         IDevTunnelAuthService authService,
@@ -77,6 +78,9 @@ public sealed partial class SshHostViewModel
         AuthorizedKeysPathText = string.Empty;
         UserModeSshdStatusText = "Not running";
         StaleTunnelWarningText = string.Empty;
+        AccessControlWarningTitle = string.Empty;
+        AccessControlWarningText = string.Empty;
+        HostKeyFingerprintsText = string.Empty;
         HostingStatusText = "Not hosted";
         HostActionButtonText = "Start Hosting";
         DtsshConfigSnippet = string.Empty;
@@ -95,6 +99,7 @@ public sealed partial class SshHostViewModel
     public ObservableCollection<MachineTunnelOption> AvailableTunnels { get; } = [];
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RemoveAnonymousAccessCommand))]
     public partial bool IsBusy { get; set; }
 
     [ObservableProperty]
@@ -164,9 +169,11 @@ public sealed partial class SshHostViewModel
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSelectedTunnel))]
+    [NotifyPropertyChangedFor(nameof(CanEnableAutoHost))]
     [NotifyCanExecuteChangedFor(nameof(ToggleHostingCommand))]
     [NotifyCanExecuteChangedFor(nameof(RefreshHostedPortsCommand))]
     [NotifyCanExecuteChangedFor(nameof(ManageAccessControlCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RemoveAnonymousAccessCommand))]
     public partial int SelectedMachineTunnelIndex { get; set; }
 
     public bool HasSelectedTunnel =>
@@ -182,6 +189,30 @@ public sealed partial class SshHostViewModel
     public partial string StaleTunnelWarningText { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasAccessControlWarning))]
+    [NotifyPropertyChangedFor(nameof(IsSelectedTunnelBlockedForSsh))]
+    [NotifyPropertyChangedFor(nameof(IsSharedAccessWarning))]
+    [NotifyPropertyChangedFor(nameof(CanEnableAutoHost))]
+    [NotifyCanExecuteChangedFor(nameof(ToggleHostingCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RemoveAnonymousAccessCommand))]
+    public partial SshTunnelAccessLevel SelectedTunnelAccessLevel { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RemoveAnonymousAccessCommand))]
+    public partial bool CanRemoveTunnelAnonymousRule { get; set; }
+
+    [ObservableProperty]
+    public partial string AccessControlWarningTitle { get; set; }
+
+    [ObservableProperty]
+    public partial string AccessControlWarningText { get; set; }
+
+    public bool HasAccessControlWarning => SelectedTunnelAccessLevel != SshTunnelAccessLevel.OwnerOnly;
+    public bool IsSelectedTunnelBlockedForSsh => SelectedTunnelAccessLevel == SshTunnelAccessLevel.Anonymous;
+    public bool IsSharedAccessWarning => SelectedTunnelAccessLevel == SshTunnelAccessLevel.Shared;
+    public bool CanEnableAutoHost => HasSelectedTunnel && !IsSelectedTunnelBlockedForSsh;
+
+    [ObservableProperty]
     public partial bool AutoHostOnStartup { get; set; }
 
     [ObservableProperty]
@@ -194,9 +225,17 @@ public sealed partial class SshHostViewModel
     public partial bool ShowNotHostedHint { get; set; }
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ToggleHostingCommand))]
     public partial bool IsMachineTunnelHosted { get; set; }
 
-    // Client snippets
+    // Host key fingerprints & Client snippets
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CopyHostKeyFingerprintsCommand))]
+    public partial bool HasHostKeyFingerprints { get; set; }
+
+    [ObservableProperty]
+    public partial string HostKeyFingerprintsText { get; set; }
+
     [ObservableProperty]
     public partial string ClientUserName { get; set; }
 
@@ -309,6 +348,7 @@ public sealed partial class SshHostViewModel
         }
 
         SyncAutoHostToggle();
+        UpdateAccessControlAssessment();
         UpdateHostingState();
         RebuildSnippets();
     }
@@ -523,7 +563,12 @@ public sealed partial class SshHostViewModel
         }
     }
 
-    [RelayCommand(CanExecute = nameof(HasSelectedTunnel))]
+    private bool CanToggleHosting() =>
+        HasSelectedTunnel
+        && (!IsSelectedTunnelBlockedForSsh
+            || (SelectedMachineTunnel is { } tunnel && FindHostSession(tunnel) is { IsActive: true }));
+
+    [RelayCommand(CanExecute = nameof(CanToggleHosting))]
     public async Task ToggleHostingAsync()
     {
         if (SelectedMachineTunnel is not { } tunnel || string.IsNullOrWhiteSpace(tunnel.TunnelId))
@@ -558,16 +603,41 @@ public sealed partial class SshHostViewModel
                 }
 
                 port = parsedPort;
+            }
+
+            // Re-fetch live tunnel metadata before starting local sshd or hosting so recent ACL changes cannot bypass enforcement.
+            Tunnel liveTunnel = await managementService.GetTunnelAsync(
+                tunnel.TunnelId,
+                tunnel.ClusterId,
+                includePorts: true,
+                includeAccessControl: true) ?? tunnel;
+
+            SshTunnelAccessAssessment accessAssessment = SshTunnelAccessEvaluator.Evaluate(
+                liveTunnel,
+                activeSshPort: port,
+                isSystemServiceMode: IsSystemServiceModeSelected,
+                passwordAuthentication: lastSystemStatus?.Config.PasswordAuthentication);
+
+            ApplyAccessControlAssessment(accessAssessment);
+            if (accessAssessment.BlocksSshHosting)
+            {
+                await LoadTunnelsAsync();
+                messenger.Send(new BannerMessage(accessAssessment.Title, accessAssessment.Message, BannerSeverity.Error));
+                return;
+            }
+
+            if (IsUserModeSelected && userModeSshManager.IsSupported)
+            {
                 await PersistSettingsAsync(settingsStore.Current with { UserModeSshPort = port });
                 await userModeSshManager.StartAsync(
                     preferredPort: port,
                     configuredSshdPath: settingsStore.Current.UserModeSshdExecutablePath);
             }
 
-            bool hasPort = (tunnel.Ports ?? []).Any(p => p.PortNumber == port);
+            bool hasPort = (liveTunnel.Ports ?? []).Any(p => p.PortNumber == port);
             if (!hasPort)
             {
-                await managementService.UpsertPortAsync(tunnel, new UpsertPortRequest
+                await managementService.UpsertPortAsync(liveTunnel, new UpsertPortRequest
                 {
                     PortNumber = port,
                     Protocol = "ssh",
@@ -575,7 +645,7 @@ public sealed partial class SshHostViewModel
                 });
             }
 
-            TunnelSessionSnapshot snap = await sessionManager.StartHostingAsync(tunnel, settingsStore.Current.AutoReconnect);
+            TunnelSessionSnapshot snap = await sessionManager.StartHostingAsync(liveTunnel, settingsStore.Current.AutoReconnect);
             InspectLocalSsh();
             await LoadTunnelsAsync();
             messenger.Send(new BannerMessage(
@@ -587,6 +657,68 @@ public sealed partial class SshHostViewModel
         {
             InspectLocalSsh();
             messenger.Send(new BannerMessage("SSH hosting failed", ex.Message, BannerSeverity.Error));
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private bool CanRemoveAnonymousAccess() =>
+        HasSelectedTunnel && IsSelectedTunnelBlockedForSsh && CanRemoveTunnelAnonymousRule && !IsBusy;
+
+    [RelayCommand(CanExecute = nameof(CanRemoveAnonymousAccess))]
+    public async Task RemoveAnonymousAccessAsync()
+    {
+        if (SelectedMachineTunnel is not { } tunnel || string.IsNullOrWhiteSpace(tunnel.TunnelId))
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            Tunnel liveTunnel = await managementService.GetTunnelAsync(
+                tunnel.TunnelId,
+                tunnel.ClusterId,
+                includePorts: true,
+                includeAccessControl: true) ?? tunnel;
+
+            SshTunnelAccessAssessment assessment = SshTunnelAccessEvaluator.Evaluate(
+                liveTunnel,
+                activeSshPort: ComputeEffectivePort(),
+                isSystemServiceMode: IsSystemServiceModeSelected,
+                passwordAuthentication: lastSystemStatus?.Config.PasswordAuthentication);
+
+            if (!assessment.CanRemoveTunnelAnonymousRule)
+            {
+                await LoadTunnelsAsync();
+                messenger.Send(new BannerMessage(
+                    "Manage access rules on Tunnels page",
+                    "Anonymous access is inherited or configured on a specific port and cannot be removed here. Use Manage Access Control to update it.",
+                    BannerSeverity.Warning));
+                return;
+            }
+
+            TunnelAccessControlEntry[] remainingEntries = SshTunnelAccessEvaluator.RemoveRemovableTunnelAnonymousEntries(liveTunnel);
+            Tunnel patch = new()
+            {
+                TunnelId = liveTunnel.TunnelId,
+                ClusterId = liveTunnel.ClusterId,
+                Domain = liveTunnel.Domain,
+                AccessControl = new TunnelAccessControl(remainingEntries),
+            };
+
+            await managementService.UpdateTunnelAsync(patch);
+            await LoadTunnelsAsync();
+            messenger.Send(new BannerMessage(
+                "Anonymous access removed",
+                $"Removed anonymous access rule from '{liveTunnel.Name ?? liveTunnel.TunnelId}'.",
+                BannerSeverity.Success));
+        }
+        catch (Exception ex)
+        {
+            messenger.Send(new BannerMessage("Failed to remove anonymous access", ex.Message, BannerSeverity.Error));
         }
         finally
         {
@@ -625,6 +757,9 @@ public sealed partial class SshHostViewModel
     [RelayCommand]
     public void OpenAccount() => messenger.Send(new NavigateMessage("account"));
 
+    [RelayCommand(CanExecute = nameof(HasHostKeyFingerprints))]
+    public void CopyHostKeyFingerprints() => CopyCommand("Copied SSH host key fingerprint", HostKeyFingerprintsText);
+
     [RelayCommand]
     public void CopyDtsshConfig() => CopyCommand("Copied ~/.ssh/config snippet", DtsshConfigSnippet);
 
@@ -657,6 +792,7 @@ public sealed partial class SshHostViewModel
         }
 
         UserModeSshStatus userStatus = userModeSshManager.CurrentStatus;
+        lastUserModeStatus = userStatus;
         string? detectedUserSshd = userModeSshManager.DetectSshdExecutable(settingsStore.Current.UserModeSshdExecutablePath);
         IsUserModeSshdFound = !string.IsNullOrWhiteSpace(detectedUserSshd);
         IsUserModeSshdRunning = userStatus.IsRunning;
@@ -684,6 +820,7 @@ public sealed partial class SshHostViewModel
             suppressCallbacks = false;
             HasStaleTunnelWarning = false;
             StaleTunnelWarningText = string.Empty;
+            UpdateAccessControlAssessment();
             UpdateHostingState();
             RebuildSnippets();
             return;
@@ -699,6 +836,7 @@ public sealed partial class SshHostViewModel
 
             string? savedId = settingsStore.Current.MachineSshTunnelId;
             string? savedCluster = settingsStore.Current.MachineSshClusterId;
+            ushort effectivePort = ComputeEffectivePort();
 
             suppressCallbacks = true;
             try
@@ -708,9 +846,15 @@ public sealed partial class SshHostViewModel
                 for (int i = 0; i < tunnels.Count; i++)
                 {
                     Tunnel t = tunnels[i];
-                    string label = !string.IsNullOrWhiteSpace(t.Name)
+                    string baseLabel = !string.IsNullOrWhiteSpace(t.Name)
                         ? $"{t.Name} ({t.TunnelId}.{t.ClusterId})"
                         : $"{t.TunnelId}.{t.ClusterId}";
+                    SshTunnelAccessAssessment itemAccess = SshTunnelAccessEvaluator.Evaluate(
+                        t,
+                        activeSshPort: effectivePort,
+                        isSystemServiceMode: IsSystemServiceModeSelected,
+                        passwordAuthentication: lastSystemStatus?.Config.PasswordAuthentication);
+                    string label = baseLabel + SshTunnelAccessEvaluator.FormatPickerSuffix(itemAccess);
                     AvailableTunnels.Add(new MachineTunnelOption(t, label));
 
                     if (!string.IsNullOrWhiteSpace(savedId)
@@ -741,6 +885,7 @@ public sealed partial class SshHostViewModel
             }
 
             SyncAutoHostToggle();
+            UpdateAccessControlAssessment();
             UpdateHostingState();
             RebuildSnippets();
         }
@@ -757,7 +902,57 @@ public sealed partial class SshHostViewModel
     private void UpdateEffectivePortAndSnippets()
     {
         ActiveSshPort = ComputeEffectivePort();
+        UpdateHostKeyFingerprints();
+        UpdateAccessControlAssessment();
         RebuildSnippets();
+    }
+
+    private void UpdateHostKeyFingerprints()
+    {
+        IReadOnlyList<SshHostKeyFingerprint> fingerprints = IsUserModeSelected
+            ? lastUserModeStatus?.HostKeyFingerprints ?? []
+            : lastSystemStatus?.HostKeyFingerprints ?? [];
+
+        if (fingerprints.Count > 0)
+        {
+            HasHostKeyFingerprints = true;
+            HostKeyFingerprintsText = OpenSshHostKeyFingerprintReader.FormatDisplayBlock(fingerprints);
+        }
+        else
+        {
+            HasHostKeyFingerprints = false;
+            HostKeyFingerprintsText = IsUserModeSelected
+                ? "Host key will be generated automatically when user-mode sshd starts for the first time."
+                : "No host public keys found yet — start the OpenSSH Server (sshd) service once to generate host keys.";
+        }
+    }
+
+    private void UpdateAccessControlAssessment()
+    {
+        if (SelectedMachineTunnel is not { } tunnel)
+        {
+            SelectedTunnelAccessLevel = SshTunnelAccessLevel.OwnerOnly;
+            CanRemoveTunnelAnonymousRule = false;
+            AccessControlWarningTitle = string.Empty;
+            AccessControlWarningText = string.Empty;
+            return;
+        }
+
+        SshTunnelAccessAssessment assessment = SshTunnelAccessEvaluator.Evaluate(
+            tunnel,
+            activeSshPort: ComputeEffectivePort(),
+            isSystemServiceMode: IsSystemServiceModeSelected,
+            passwordAuthentication: lastSystemStatus?.Config.PasswordAuthentication);
+
+        ApplyAccessControlAssessment(assessment);
+    }
+
+    private void ApplyAccessControlAssessment(SshTunnelAccessAssessment assessment)
+    {
+        SelectedTunnelAccessLevel = assessment.Level;
+        CanRemoveTunnelAnonymousRule = assessment.CanRemoveTunnelAnonymousRule;
+        AccessControlWarningTitle = assessment.Title;
+        AccessControlWarningText = assessment.Message;
     }
 
     private ushort ComputeEffectivePort()
@@ -883,6 +1078,23 @@ public sealed partial class SshHostViewModel
         if (string.IsNullOrWhiteSpace(tunnel.TunnelId) || string.IsNullOrWhiteSpace(tunnel.ClusterId))
         {
             return;
+        }
+
+        if (enable)
+        {
+            SshTunnelAccessAssessment assessment = SshTunnelAccessEvaluator.Evaluate(
+                tunnel,
+                activeSshPort: ComputeEffectivePort(),
+                isSystemServiceMode: IsSystemServiceModeSelected,
+                passwordAuthentication: lastSystemStatus?.Config.PasswordAuthentication);
+            if (assessment.BlocksSshHosting)
+            {
+                suppressCallbacks = true;
+                AutoHostOnStartup = false;
+                suppressCallbacks = false;
+                messenger.Send(new BannerMessage(assessment.Title, assessment.Message, BannerSeverity.Error));
+                return;
+            }
         }
 
         AppSettings current = settingsStore.Current;

@@ -185,6 +185,42 @@ public sealed class UserModeSshServerTests
         await Assert.ThrowsAsync<PlatformNotSupportedException>(() => mgr.StartAsync(2222));
     }
 
+    [Fact]
+    public async Task UserModeSshServerManager_ExposesHostKeyFingerprintFromWorkDirectory()
+    {
+        string tempDir = Path.Combine(Path.GetTempPath(), $"user-sshd-fp-{Guid.NewGuid():N}");
+        string sshDir = Path.Combine(tempDir, "ssh");
+        Directory.CreateDirectory(sshDir);
+        try
+        {
+            byte[] keyBlob = new byte[32];
+            keyBlob[0] = 42;
+            string pubLine = $"ssh-ed25519 {Convert.ToBase64String(keyBlob)} user@host";
+            string expectedFp = $"SHA256:{Convert.ToBase64String(System.Security.Cryptography.SHA256.HashData(keyBlob)).TrimEnd('=')}";
+            await File.WriteAllTextAsync(Path.Combine(sshDir, "ssh_host_ed25519_key.pub"), pubLine + Environment.NewLine);
+
+            UserModeSshServerManager mgr = new(
+                new TraceSourceRingBuffer(),
+                new FakeUserSshRunner(),
+                isPortAvailable: _ => true,
+                pickPort: p => p,
+                workDirectory: sshDir,
+                defaultAuthorizedKeysPath: Path.Combine(tempDir, "authorized_keys"),
+                startupGraceDelay: TimeSpan.Zero);
+
+            SshHostKeyFingerprint fp = Assert.Single(mgr.CurrentStatus.HostKeyFingerprints!);
+            Assert.Equal("ED25519", fp.AlgorithmLabel);
+            Assert.Equal(expectedFp, fp.Sha256Fingerprint);
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+        }
+    }
+
     private sealed class FakeUserSshRunner : IUserModeSshProcessRunner
     {
         public string? SshdPath { get; set; } = @"C:\Windows\System32\OpenSSH\sshd.exe";
