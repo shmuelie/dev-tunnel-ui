@@ -4,6 +4,21 @@ All notable changes to DevTunnel UI will be documented in this file.
 
 ## [Unreleased]
 
+## [1.2.0] - 2027-01-01
+
+### Added
+- Enforced SSH host tunnel access-control checks (`SshTunnelAccessEvaluator`): blocks anonymous tunnels from SSH hosting and startup auto-host (with a live `GetTunnelAsync` re-check and fail-closed multi-port evaluation), warns on shared authenticated tunnels, and adds one-click **Remove Anonymous Access** remediation (#104).
+- Added SHA-256 SSH host key fingerprint display and one-click copy (`OpenSshHostKeyFingerprintReader`) for both user-mode `sshd` and Windows OpenSSH Server alongside client snippets in the desktop app and Terminal UI (#104).
+
+### Changed
+- Modernized the Windows notification area (system tray) context menu with a native WinUI 3 Fluent `MenuFlyout` featuring rounded corners, Segoe Fluent Icons, dynamic Light/Dark/High Contrast theme sync, per-monitor DPI scaling, and full keyboard and screen-reader accessibility (#88, #100).
+- Refreshed all 7 Microsoft Store desktop screenshots and regenerated the overview trailer and thumbnail to reflect the latest UI and SSH host key fingerprint display (#103, #105). <!-- internal -->
+- Added application screenshots and Microsoft Store / WinGet installation instructions to the documentation site and README, and linked `dtssh` references to `zhzy0077/dtssh` (#47, #77, #98, #99, #104). <!-- internal -->
+- Updated SDK and runtime dependencies (`Microsoft.DevTunnels.Connections` 1.3.87, `Microsoft.Identity.Client` 4.94.0, `CommunityToolkit.WinUI.*` 8.3.261208, `Microsoft.Windows.SDK.BuildTools` 10.0.28000.3231, `Microsoft.Windows.CsWin32` 0.3.382) and reduced CI/release artifact retention with automatic PR cache cleanup (#89, #90, #92, #94, #96, #97, #101). <!-- internal -->
+
+### Fixed
+- Fixed a WinUI 3 startup crash in `TrayContextMenuHost` on desktop Windows caused by subscribing to `AccessibilitySettings.HighContrastChanged` without a UWP `CoreWindow` (#102).
+
 ## [1.1.0] - 2026-12-26
 
 ### Added
