@@ -1,0 +1,8 @@
+What's new in DevTunnel UI 1.2.0
+
+Highlights:
+- Modernized the Windows system tray context menu with native Windows 11 styling, Fluent icons, automatic Light, Dark, and High Contrast theme sync, per-monitor DPI scaling, and improved keyboard and screen-reader accessibility.
+- Added SSH host tunnel access-control checks that block anonymous tunnels from SSH hosting and startup auto-host, warn on shared tunnels, and offer one-click anonymous access removal.
+- Added SHA-256 SSH host key fingerprint verification with one-click copy for both user-mode SSH and Windows OpenSSH Server in the desktop app and Terminal UI.
+- Fixed a startup crash affecting the system tray menu on Windows desktop.
+- Updated Microsoft Dev Tunnels and authentication libraries for improved reliability.
